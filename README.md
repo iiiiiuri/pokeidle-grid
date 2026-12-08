@@ -49,6 +49,11 @@ As contas continuam rodando quando estão escondidas ou fora de foco.
 - **Sistema:** fechar a janela só esconde o app (fica na bandeja), impedir que o PC durma, abrir junto com o sistema e recarregar as contas de tempos em tempos (menos a que você está usando). Conta que para de vez volta sozinha em 5 s.
 - **Avisos:** notificação no computador e no Discord (por webhook, chega no celular pelo app do Discord) quando uma conta para, trava, não carrega ou cai no login.
 
+### Celular (pela sua rede Tailscale)
+Em ⚙ → Celular, ligue **Ver e controlar as contas pelo celular**. No celular, instale o [Tailscale](https://tailscale.com/download), entre com a mesma conta do PC e leia o QR code. A página mostra o print de cada conta (atualiza a cada 20 s), status, CPU/RAM, e tem botões de recarregar, ligar/desligar e trocar o modo de economia. Dá para adicionar à tela inicial e abrir como app.
+
+Segurança: o app só escuta no IP do Tailscale do PC (nunca na rede local ou na internet), pede senha (com bloqueio após 5 erros em 10 min), aceita só o endereço do próprio PC e exige um cabeçalho próprio nas ações. O tráfego vai criptografado pelo Tailscale. Gerar outra senha desconecta todos os celulares. O código está em [`src/remote.js`](src/remote.js).
+
 ### Relatório flutuante (📊)
 Janela pequena por cima das outras com o status de cada conta (jogando, login, parou…) e quanto cada uma usa de CPU e RAM, além do próprio app.
 
@@ -77,6 +82,7 @@ Este projeto existe para ser fácil de conferir. Sem letra miúda:
 - Abre `https://pokeidle.io/app` (ou o endereço que você escolher) em até 4 áreas, cada uma com sua própria sessão do Chromium (cookies e login separados), guardadas em `~/.config/Pokeidle Grid/`.
 - Extensões: copia do **seu próprio navegador** para `~/.config/Pokeidle Grid/extensions/`; se não achar, baixa da **Chrome Web Store** (o mesmo endereço que o Chrome usa, `clients2.google.com`), no máximo uma vez por dia para ver se há versão nova. Nenhuma extensão vem dentro do app. O código está em [`src/extensions.js`](src/extensions.js).
 - Avisos no Discord: só se você colar um webhook seu. A mensagem diz só qual conta parou e por quê, e vai só para esse webhook. O código está em [`src/notify.js`](src/notify.js).
+- Celular: desligado por padrão. Ligado, abre uma página só no IP do Tailscale do PC, protegida por senha, que só mostra prints, status e consumo das contas e aceita recarregar, ligar/desligar e trocar a economia.
 - Para saber se a conta está no login, olha se a página mostra um campo de senha. Não lê o que está escrito nele.
 - Abre links para fora do jogo no seu navegador padrão.
 - Procura atualizações só nas Releases deste repositório no GitHub (usando o [electron-updater](https://www.electron.build/auto-update)). Baixa e instala apenas quando você clica, e confere o hash SHA-512 do arquivo antes de instalar. O código está em [`src/updater.js`](src/updater.js).
@@ -86,7 +92,7 @@ Este projeto existe para ser fácil de conferir. Sem letra miúda:
 **O que o app não faz**
 - Não joga por você: nada de cliques automáticos, bots ou macros.
 - Não lê, guarda nem envia sua senha. O login é a própria página do pokeidle.io.
-- Não tem servidor próprio, telemetria, rastreamento nem anúncios. As únicas conexões próprias do app são: consulta de versão no GitHub, download de extensões da Chrome Web Store e, se você configurar, o webhook do Discord.
+- Não tem servidor próprio, telemetria, rastreamento nem anúncios. As únicas conexões próprias do app são: consulta de versão no GitHub, download de extensões da Chrome Web Store e, se você configurar, o webhook do Discord e a página do celular (só na sua rede Tailscale).
 - Não pede nenhum pagamento. O botão **☕ Ajude o desenvolvedor** só abre o Buy Me a Coffee no seu navegador, e é opcional.
 
 **Como conferir você mesmo**

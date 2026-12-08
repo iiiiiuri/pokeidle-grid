@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
 <title>Configurações · Pokeidle Grid</title>
 <style>
   :root { color-scheme: dark; }
@@ -86,6 +86,23 @@
       </select>
     </div>
     <p class="hint">Recarrega as contas de tempos em tempos, menos a que você está usando. Conta que para de vez é recarregada sozinha em 5 segundos.</p>
+  </div>
+
+  <h2>Celular</h2>
+  <div class="card">
+    <label class="switch"><input type="checkbox" id="remoteOn"><span><b>Ver e controlar as contas pelo celular</b><br><span class="hint">Abre uma página só dentro da sua rede <b>Tailscale</b>, com senha: prints de cada conta, status, CPU/RAM e botões de recarregar e ligar/desligar. Quem não está na sua rede Tailscale não consegue acessar.</span></span></label>
+    <div id="remoteBox" hidden>
+      <div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap;margin-top:6px">
+        <img id="qr" alt="QR code do endereço" style="width:150px;height:150px;border-radius:8px;background:#fff" hidden>
+        <div style="flex:1;min-width:240px">
+          <div class="row"><label class="lbl">Endereço</label><div id="urls" style="flex:1;font-size:13px;word-break:break-all"></div></div>
+          <div class="row"><label class="lbl">Senha</label><code id="rpass" style="font-size:14px;user-select:all"></code><button id="newPass">Gerar outra</button></div>
+          <div class="row"><label class="lbl">Porta</label><input type="text" id="rport" style="max-width:100px;flex:0"><button id="savePort">Salvar</button></div>
+        </div>
+      </div>
+      <div class="msg" id="remoteMsg"></div>
+      <p class="hint">No celular: instale o app do Tailscale e entre com a mesma conta deste PC, depois leia o QR code ou abra o endereço no navegador. Dica: adicione à tela inicial para abrir como app. Gerar outra senha desconecta todos os celulares.</p>
+    </div>
   </div>
 
   <h2>Avisos</h2>
@@ -210,6 +227,33 @@
     show('extMsg', r.ok, r.ok ? `${r.ext.name} v${r.ext.version} adicionada (de ${r.ext.source}). Marque nas contas abaixo ou acima.` : r.error);
     if (r.ok) { $('extInput').value = ''; await refresh(); }
   };
+
+  async function renderRemote(info) {
+    info = info || await grid.remoteInfo();
+    $('remoteOn').checked = info.enabled;
+    $('remoteBox').hidden = !info.enabled;
+    $('rpass').textContent = info.password || '';
+    if (document.activeElement !== $('rport')) $('rport').value = info.port;
+    $('urls').innerHTML = '';
+    for (const u of info.urls) $('urls').append(el('div', {}, u));
+    if (!info.urls.length) $('urls').textContent = '—';
+    $('qr').hidden = !info.qr;
+    if (info.qr) $('qr').src = info.qr;
+    if (info.error) show('remoteMsg', false, info.error);
+    else if (info.running) show('remoteMsg', true, 'Ligado ✓ Só acessível pela sua rede Tailscale.');
+    else $('remoteMsg').textContent = '';
+  }
+  $('remoteOn').onchange = async (e) => { const r = await grid.setRemote({ enabled: e.target.checked }); renderRemote(r.info); };
+  $('newPass').onclick = async () => {
+    if (!confirm('Gerar uma senha nova? Os celulares conectados vão precisar entrar de novo.')) return;
+    const r = await grid.setRemote({ newPassword: true }); renderRemote(r.info);
+  };
+  $('savePort').onclick = async () => {
+    const r = await grid.setRemote({ port: $('rport').value });
+    if (!r.ok) show('remoteMsg', false, r.error); else renderRemote(r.info);
+  };
+  renderRemote();
+  window.addEventListener('focus', () => renderRemote());
 
   grid.onState((s) => {
     if (!data) return;

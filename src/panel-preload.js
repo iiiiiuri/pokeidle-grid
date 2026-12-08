@@ -9,6 +9,8 @@ contextBridge.exposeInMainWorld('grid', {
   addExtension: (input) => ipcRenderer.invoke('ext:add', input),
   removeExtension: (id) => ipcRenderer.invoke('ext:remove', id),
   testDiscord: () => ipcRenderer.invoke('notify:test'),
+  remoteInfo: () => ipcRenderer.invoke('remote:info'),
+  setRemote: (patch) => ipcRenderer.invoke('remote:set', patch),
   showMain: (idx) => ipcRenderer.send('show-main', idx),
   reload: (idx) => ipcRenderer.send('reload', idx),
 });
