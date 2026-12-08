@@ -9,6 +9,8 @@ const extensions = require('./extensions');
 const monitor = require('./monitor');
 const system = require('./system');
 const { notify, sendDiscord, validWebhook } = require('./notify');
+const { createRemote, newPassword } = require('./remote');
+const QRCode = require('qrcode');
 
 const GAME_URL = 'https://pokeidle.io/app';
 const TOOLBAR_H = 40;
@@ -46,6 +48,7 @@ function defaults() {
     system: { closeToTray: false, preventSleep: false, autoReloadMin: 0 },
     notify: { desktop: true, discordWebhook: '', accountDown: true },
     report: { open: false, bounds: null },
+    remote: { enabled: false, port: 7420, password: '' },
   };
 }
 
@@ -59,6 +62,7 @@ function loadConfig() {
     system: { ...def.system, ...c.system },
     notify: { ...def.notify, ...c.notify },
     report: { ...def.report, ...c.report },
+    remote: { ...def.remote, ...c.remote },
     accounts: def.accounts.map((a, i) => ({ ...a, ...(c.accounts || [])[i] })),
   };
 }
@@ -84,6 +88,41 @@ const runtime = Array.from({ length: N }, () => ({ status: 'off', lastReload: Da
 let updater = null;
 let activeIdx = 0; // conta com o foco do teclado (ou a conta focada no modo foco)
 let lastMetrics = null;
+let remote = null;
+const shotCache = new Map(); // conta -> { at, jpg }
+
+// Print da conta para o celular: no máximo 1 a cada 10 s por conta, JPEG pequeno.
+async function captureAccount(i) {
+  const v = views[i];
+  if (!v || !config.accounts[i]?.enabled || v.webContents.isDestroyed()) return null;
+  const hit = shotCache.get(i);
+  if (hit && Date.now() - hit.at < 10000) return hit.jpg;
+  try {
+    let img = await v.webContents.capturePage(undefined, { stayHidden: true });
+    if (img.isEmpty()) return hit?.jpg || null;
+    const { width } = img.getSize();
+    if (width > 720) img = img.resize({ width: 720, quality: 'good' });
+    const jpg = img.toJPEG(65);
+    shotCache.set(i, { at: Date.now(), jpg });
+    return jpg;
+  } catch {
+    return hit?.jpg || null;
+  }
+}
+
+function remoteAction(name, arg) {
+  if (name === 'reload') {
+    if (arg === 'all') enabledIdx().forEach(reloadAccount);
+    else if (views[arg] && config.accounts[arg].enabled) reloadAccount(arg);
+  } else if (name === 'toggle' && config.accounts[arg]) {
+    toggleAccount(arg);
+  } else if (name === 'fps' && FPS_MODES[arg]) {
+    config.fpsMode = arg;
+    saveConfig();
+    applyFps();
+    sendState();
+  }
+}
 
 const enabledIdx = () => config.accounts.map((a, i) => i).filter((i) => config.accounts[i].enabled);
 
@@ -431,6 +470,17 @@ async function createWindow() {
   }
 
   updater = createUpdater(sendState);
+  remote = createRemote({
+    getConfig: () => config,
+    getState: () => ({
+      accounts: config.accounts.map((a, i) => ({ name: a.name, enabled: a.enabled, status: runtime[i].status })),
+      metrics: lastMetrics,
+      fpsMode: config.fpsMode,
+    }),
+    capture: captureAccount,
+    action: remoteAction,
+  });
+  remote.sync();
   layout();
   sendState();
   applySystem();
@@ -500,7 +550,7 @@ ipcMain.on('rename', (_e, idx, name) => {
   saveConfig();
   sendState();
 });
-ipcMain.on('toggle', (_e, idx) => {
+function toggleAccount(idx) {
   const a = config.accounts[idx];
   if (!a) return;
   a.enabled = !a.enabled;
@@ -509,7 +559,8 @@ ipcMain.on('toggle', (_e, idx) => {
   saveConfig();
   layout();
   sendState();
-});
+}
+ipcMain.on('toggle', (_e, idx) => toggleAccount(idx));
 ipcMain.on('fps-get', (e) => {
   const i = views.findIndex((v) => v && v.webContents === e.sender);
   e.returnValue = i >= 0 ? fpsFor(i) : FPS_MODES.normal.active;
@@ -579,6 +630,29 @@ ipcMain.handle('settings:set', async (_e, patch) => {
   layout();
   sendState();
   return out;
+});
+
+async function remoteInfo() {
+  const info = await remote.info();
+  const qr = info.urls[0] ? await QRCode.toDataURL(info.urls[0], { margin: 1, width: 220 }) : null;
+  return { ...info, password: config.remote.password, qr };
+}
+ipcMain.handle('remote:info', () => remoteInfo());
+ipcMain.handle('remote:set', async (_e, patch) => {
+  if (patch.enabled !== undefined) {
+    config.remote.enabled = !!patch.enabled;
+    if (config.remote.enabled && !config.remote.password) config.remote.password = newPassword();
+  }
+  if (patch.port !== undefined) {
+    const port = Number(patch.port);
+    if (!Number.isInteger(port) || port < 1024 || port > 65535) return { ok: false, error: 'Porta entre 1024 e 65535' };
+    config.remote.port = port;
+  }
+  if (patch.newPassword) config.remote.password = newPassword(); // desloga todos os celulares
+  saveConfig();
+  remote.sync();
+  await new Promise((r) => setTimeout(r, 300));
+  return { ok: true, info: await remoteInfo() };
 });
 
 ipcMain.handle('ext:add', async (_e, input) => {

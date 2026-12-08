@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1b1d22">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Pokeidle Grid</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; background: #131418; color: #e6e6e6; font: 15px system-ui, -apple-system, sans-serif; padding: env(safe-area-inset-top) 0 40px; }
+  header { position: sticky; top: 0; z-index: 2; background: #1b1d22; border-bottom: 1px solid #2c2f36; padding: 10px 14px; display: flex; align-items: center; gap: 10px; }
+  header b { color: #ffcb3d; }
+  header .sp { flex: 1; }
+  header small { color: #9aa3b2; font-variant-numeric: tabular-nums; }
+  main { padding: 12px; display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+  .card { background: #1f2127; border: 1px solid #2c2f36; border-radius: 14px; overflow: hidden; }
+  .top { display: flex; align-items: center; gap: 8px; padding: 10px 12px; }
+  .top .name { font-weight: 600; flex: 1; }
+  .top .st { color: #9aa3b2; font-size: 13px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: #666; flex: none; }
+  .dot.ok { background: #3ecf6e; } .dot.loading { background: #e0c341; }
+  .dot.login { background: #e8913a; } .dot.crashed, .dot.unresponsive, .dot.error { background: #f05252; }
+  .shot { position: relative; background: #0d0e11; aspect-ratio: 16 / 9; display: flex; align-items: center; justify-content: center; color: #555; font-size: 13px; }
+  .shot img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .shot .age { position: absolute; right: 6px; bottom: 6px; background: #000a; color: #ccc; font-size: 11px; padding: 2px 6px; border-radius: 6px; }
+  .meta { display: flex; gap: 14px; padding: 8px 12px 0; color: #9aa3b2; font-size: 13px; font-variant-numeric: tabular-nums; }
+  .btns { display: flex; gap: 8px; padding: 10px 12px 12px; }
+  button {
+    flex: 1; height: 42px; border-radius: 10px; border: 1px solid #383c45; background: #2a2d35; color: #fff;
+    font: inherit; font-size: 15px; cursor: pointer;
+  }
+  button:active { transform: scale(.98); }
+  button.blue { background: #3a5bd9; border-color: #4b6cf0; }
+  button.off { color: #f87171; }
+  .bar { display: flex; gap: 8px; padding: 0 12px; margin-top: 12px; }
+  select { flex: 1; height: 42px; border-radius: 10px; background: #2a2d35; color: #fff; border: 1px solid #383c45; font: inherit; padding: 0 10px; }
+  #login { max-width: 360px; margin: 18vh auto 0; padding: 20px; }
+  #login h1 { color: #ffcb3d; font-size: 22px; margin: 0 0 6px; }
+  #login p { color: #9aa3b2; font-size: 14px; margin: 0 0 18px; }
+  #login input { width: 100%; height: 46px; border-radius: 10px; border: 1px solid #383c45; background: #15171b; color: #fff; font: inherit; padding: 0 12px; margin-bottom: 10px; }
+  #login .err { color: #f87171; font-size: 14px; min-height: 20px; }
+  .big { position: fixed; inset: 0; background: #000e; z-index: 9; display: flex; align-items: center; justify-content: center; }
+  .big img { max-width: 100%; max-height: 100%; }
+  .off-card { opacity: .55; }
+  .note { color: #6b7280; font-size: 12px; text-align: center; padding: 6px 16px; }
+</style>
+</head>
+<body>
+  <div id="login" hidden>
+    <h1>Pokeidle Grid</h1>
+    <p>Digite a senha que aparece em ⚙ Configurações → Celular, no PC.</p>
+    <input id="pass" type="password" autocomplete="current-password" placeholder="Senha">
+    <button class="blue" id="enter" style="width:100%">Entrar</button>
+    <div class="err" id="err"></div>
+  </div>
+
+  <div id="app" hidden>
+    <header><b>Pokeidle Grid</b><span class="sp"></span><small id="total"></small></header>
+    <div class="bar">
+      <select id="fps">
+        <option value="normal">⚡ Normal</option>
+        <option value="economia">🍃 Economia</option>
+        <option value="maxima">🔋 Máx. economia</option>
+      </select>
+      <button id="reloadAll" style="flex:0 0 auto;padding:0 16px">↻ Todas</button>
+    </div>
+    <main id="cards"></main>
+    <div class="note">Atualiza sozinho. Os prints são de até 20 segundos atrás. Só funciona dentro da sua rede Tailscale.</div>
+  </div>
+
+<script>
+  const STATUS = {
+    ok: 'Jogando', loading: 'Carregando', login: 'Na tela de login', crashed: 'Parou (voltando)',
+    unresponsive: 'Travada', error: 'Erro ao carregar', off: 'Desligada',
+  };
+  const $ = (id) => document.getElementById(id);
+  const fmtRam = (mb) => (mb >= 1024 ? (mb / 1024).toFixed(1).replace('.', ',') + ' GB' : mb + ' MB');
+  const api = (p, opts = {}) => fetch(p, { credentials: 'same-origin', ...opts, headers: { 'X-Pokeidle-Grid': '1', 'Content-Type': 'application/json', ...(opts.headers || {}) } });
+  const post = (p, body) => api(p, { method: 'POST', body: body ? JSON.stringify(body) : undefined });
+
+  let state = null;
+  const shotUrls = {};
+  const shotAt = {};
+
+  function showLogin(msg) { $('app').hidden = true; $('login').hidden = false; $('err').textContent = msg || ''; }
+  async function login() {
+    const r = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: $('pass').value }) });
+    if (r.ok) { $('pass').value = ''; start(); } else showLogin((await r.json()).error);
+  }
+  $('enter').onclick = login;
+  $('pass').onkeydown = (e) => { if (e.key === 'Enter') login(); };
+
+  function card(a, i) {
+    const m = state.metrics?.rows?.[i] || { cpu: 0, ram: 0 };
+    const c = document.createElement('div');
+    c.className = 'card' + (a.enabled ? '' : ' off-card');
+    c.innerHTML = `
+      <div class="top"><span class="dot ${a.status}"></span><span class="name"></span><span class="st">${STATUS[a.status] || ''}</span></div>
+      <div class="shot" data-i="${i}">${a.enabled ? 'carregando print…' : 'conta desligada'}</div>
+      <div class="meta"><span>CPU ${a.enabled ? m.cpu + '%' : '–'}</span><span>RAM ${a.enabled ? fmtRam(m.ram) : '–'}</span></div>
+      <div class="btns">
+        <button class="blue" data-act="reload" ${a.enabled ? '' : 'disabled'}>↻ Recarregar</button>
+        <button class="${a.enabled ? 'off' : ''}" data-act="toggle">${a.enabled ? '⏻ Desligar' : '⏻ Ligar'}</button>
+      </div>`;
+    c.querySelector('.name').textContent = a.name;
+    c.querySelector('[data-act=reload]').onclick = async () => { await post(`/api/reload/${i}`); setTimeout(refresh, 1500); };
+    c.querySelector('[data-act=toggle]').onclick = async () => {
+      if (a.enabled && !confirm(`Desligar ${a.name}? O login continua salvo.`)) return;
+      await post(`/api/toggle/${i}`); setTimeout(refresh, 800);
+    };
+    const shot = c.querySelector('.shot');
+    if (shotUrls[i] && a.enabled) placeShot(shot, i);
+    shot.onclick = () => {
+      if (!shotUrls[i]) return;
+      const big = document.createElement('div'); big.className = 'big';
+      const img = new Image(); img.src = shotUrls[i]; big.append(img);
+      big.onclick = () => big.remove(); document.body.append(big);
+    };
+    return c;
+  }
+
+  function placeShot(el, i) {
+    el.innerHTML = '';
+    const img = new Image(); img.src = shotUrls[i]; img.alt = 'Print da conta';
+    const age = document.createElement('span'); age.className = 'age';
+    age.textContent = Math.round((Date.now() - shotAt[i]) / 1000) + ' s';
+    el.append(img, age);
+  }
+
+  function render() {
+    const box = $('cards');
+    box.innerHTML = '';
+    state.accounts.forEach((a, i) => box.append(card(a, i)));
+    if (state.metrics) $('total').textContent = `CPU ${state.metrics.total.cpu}% · RAM ${fmtRam(state.metrics.total.ram)}`;
+    if (document.activeElement !== $('fps')) $('fps').value = state.fpsMode;
+  }
+
+  async function refresh() {
+    const r = await api('/api/state');
+    if (r.status === 401) return showLogin();
+    if (!r.ok) return;
+    state = await r.json();
+    $('login').hidden = true; $('app').hidden = false;
+    render();
+  }
+
+  async function refreshShots() {
+    if (!state || document.hidden) return;
+    for (const [i, a] of state.accounts.entries()) {
+      if (!a.enabled) continue;
+      const r = await api(`/api/shot/${i}`);
+      if (!r.ok) continue;
+      const url = URL.createObjectURL(await r.blob());
+      if (shotUrls[i]) URL.revokeObjectURL(shotUrls[i]);
+      shotUrls[i] = url; shotAt[i] = Date.now();
+      const el = document.querySelector(`.shot[data-i="${i}"]`);
+      if (el) placeShot(el, i);
+    }
+  }
+
+  $('fps').onchange = (e) => post('/api/fps', { mode: e.target.value });
+  $('reloadAll').onclick = async () => { if (confirm('Recarregar todas as contas?')) { await post('/api/reload/all'); setTimeout(refresh, 1500); } };
+
+  let timers = [];
+  async function start() {
+    timers.forEach(clearInterval);
+    await refresh();
+    refreshShots();
+    timers = [setInterval(refresh, 5000), setInterval(refreshShots, 20000)];
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { refresh(); refreshShots(); } });
+  start();
+</script>
+</body>
+</html>
