@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.8.0](https://github.com/iiiiiuri/pokeidle-grid/compare/v0.7.0...v0.8.0) (2026-12-08)
+
+
+### Novidades
+
+* aviso quando uma live oficial entra no ar e quando um bônus está acabando ([4f792b9](https://github.com/iiiiiuri/pokeidle-grid/commit/4f792b93b7287aa3c81a3d9d30384f0471de2e76))
+* bônus da Twitch e da Kick no cabeçalho de cada conta, com o tempo que falta ([4f792b9](https://github.com/iiiiiuri/pokeidle-grid/commit/4f792b93b7287aa3c81a3d9d30384f0471de2e76))
+* lives oficiais no ar na barra, com atalho para abrir no navegador ([4f792b9](https://github.com/iiiiiuri/pokeidle-grid/commit/4f792b93b7287aa3c81a3d9d30384f0471de2e76))
+* seção Twitch e Kick nas configurações com o vínculo e os bônus de cada conta ([4f792b9](https://github.com/iiiiiuri/pokeidle-grid/commit/4f792b93b7287aa3c81a3d9d30384f0471de2e76))
+
 ## [0.7.0](https://github.com/iiiiiuri/pokeidle-grid/compare/v0.6.0...v0.7.0) (2026-12-08)
 
 
