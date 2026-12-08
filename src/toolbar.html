@@ -29,6 +29,11 @@
   .ext { font-size: 12px; color: #8fd18f; white-space: nowrap; }
   .ext.bad { color: #f0a35b; }
   button.coffee { background: #ffdd00; color: #1b1d22; border-color: #e6c700; font-weight: 600; }
+  select {
+    background: #2a2d35; color: inherit; border: 1px solid #383c45; border-radius: 6px;
+    height: 28px; padding: 0 6px; font: inherit; cursor: pointer;
+  }
+  select:hover { background: #343844; }
   button.upd { color: #9aa3b2; }
   button.upd.hot { background: #1f7a3d; border-color: #2a9a50; color: #fff; font-weight: 600; }
   button.upd.hot:hover { background: #23904a; }
@@ -42,6 +47,11 @@
   <div id="accs" style="display:flex;gap:6px"></div>
   <span class="sp"></span>
   <span id="ext" class="ext"></span>
+  <select id="fps" title="O jogo continua rodando igual, só desenha menos. Economia: 30 FPS e pausa brilhos/estrelas nas contas sem foco. Máx. economia: 15 FPS na conta em foco, 5 nas outras, sem brilhos.">
+    <option value="normal">⚡ Normal · 60 FPS</option>
+    <option value="economia">🍃 Economia · 30 FPS</option>
+    <option value="maxima">🔋 Máx. economia · 15 / 5 FPS</option>
+  </select>
   <button id="upd" class="upd"></button>
   <button id="reloadAll" title="Recarrega todas as contas ligadas">Recarregar todas</button>
   <button id="support" class="coffee" title="Abre o Buy Me a Coffee no seu navegador. Opcional: o app é e continua gratuito.">☕ Ajude o desenvolvedor</button>
@@ -52,6 +62,8 @@
   $('reloadAll').onclick = () => grid.reload('all');
   $('support').onclick = () => grid.support();
   $('upd').onclick = () => grid.update();
+  $('fps').onchange = (e) => grid.fpsMode(e.target.value);
+  $('fps').onkeydown = (e) => e.stopPropagation();
 
   function renderUpdate(u) {
     const b = $('upd');
@@ -116,7 +128,7 @@
       + (bad.length ? '  ⚠ ' + bad.map((e) => `${e.name} não encontrada`).join(', ') : '');
     ext.title = bad.length ? 'Instale a extensão no Chrome e reabra o Pokeidle Grid: ela é copiada automaticamente.' : '';
   }
-  grid.onState((s) => { state = s; render(); renderUpdate(s.update); });
+  grid.onState((s) => { state = s; render(); renderUpdate(s.update); $('fps').value = s.fpsMode; });
 </script>
 </body>
 </html>

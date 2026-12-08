@@ -22,7 +22,7 @@
   "scripts": {
     "start": "electron .",
     "dist": "electron-builder --linux AppImage",
-    "check": "node --check src/main.js && node --check src/toolbar-preload.js && node --check src/updater.js"
+    "check": "node --check src/main.js && node --check src/toolbar-preload.js && node --check src/updater.js && node --check src/account-preload.js"
   },
   "devDependencies": {
     "electron": "^45.6.1",

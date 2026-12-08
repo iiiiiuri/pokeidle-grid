@@ -8,4 +8,5 @@ contextBridge.exposeInMainWorld('grid', {
   toggle: (idx) => ipcRenderer.send('toggle', idx),
   support: () => ipcRenderer.send('support'),
   update: () => ipcRenderer.send('update'),
+  fpsMode: (m) => ipcRenderer.send('fps-mode', m),
 });
