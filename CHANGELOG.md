@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.1](https://github.com/iiiiiuri/pokeidle-grid/compare/v0.8.0...v0.8.1) (2026-12-08)
+
+
+### Correções
+
+* conta logada aparecia como 'Faça login' e não mostrava bônus, lives nem itens ([#23](https://github.com/iiiiiuri/pokeidle-grid/issues/23)) ([16f5bda](https://github.com/iiiiiuri/pokeidle-grid/commit/16f5bdaedf3b44a29ffd91373fb94335aeef72a7))
+
 ## [0.8.0](https://github.com/iiiiiuri/pokeidle-grid/compare/v0.7.0...v0.8.0) (2026-12-08)
 
 
