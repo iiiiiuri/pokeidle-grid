@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Relatório · Pokeidle Grid</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 10px 12px; background: #1b1d22; color: #e6e6e6; font: 13px system-ui, sans-serif; }
+  h1 { font-size: 13px; margin: 0 0 8px; color: #ffcb3d; display: flex; justify-content: space-between; }
+  h1 small { color: #9aa3b2; font-weight: 400; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  td, th { padding: 5px 4px; text-align: right; white-space: nowrap; }
+  th { color: #9aa3b2; font-weight: 500; font-size: 12px; border-bottom: 1px solid #2c2f36; }
+  td:first-child, th:first-child { text-align: left; }
+  tr.acc { cursor: pointer; }
+  tr.acc:hover td { background: #23262d; }
+  tr.app td { color: #9aa3b2; }
+  tr.total td { border-top: 1px solid #2c2f36; font-weight: 600; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #666; margin-right: 6px; }
+  .dot.ok { background: #3ecf6e; } .dot.loading { background: #e0c341; }
+  .dot.login { background: #e8913a; } .dot.crashed, .dot.unresponsive, .dot.error { background: #f05252; }
+  .st { color: #9aa3b2; font-size: 12px; text-align: left; }
+  .bar { height: 4px; background: #2c2f36; border-radius: 2px; margin-top: 3px; }
+  .bar i { display: block; height: 100%; background: #3a5bd9; border-radius: 2px; }
+  p.hint { color: #6b7280; font-size: 11px; margin: 10px 0 0; }
+</style>
+</head>
+<body>
+  <h1>Pokeidle Grid <small id="cores"></small></h1>
+  <table>
+    <thead><tr><th>Conta</th><th class="st">Status</th><th>CPU</th><th>RAM</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <p class="hint">CPU: 100% = o processador inteiro. Clique numa conta para abrir. Fica por cima das outras janelas.</p>
+<script>
+  const STATUS = {
+    ok: 'Jogando', loading: 'Carregando', login: 'Login', crashed: 'Parou',
+    unresponsive: 'Travada', error: 'Erro', off: 'Desligada',
+  };
+  let accounts = [];
+  let metrics = null;
+  const fmtRam = (mb) => (mb >= 1024 ? (mb / 1024).toFixed(1).replace('.', ',') + ' GB' : mb + ' MB');
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+
+  function render() {
+    const tb = document.getElementById('rows');
+    tb.innerHTML = '';
+    if (!accounts.length) return;
+    const max = Math.max(1, ...(metrics?.rows || []).map((r) => r.cpu));
+    accounts.forEach((a, i) => {
+      const m = metrics?.rows[i] || { cpu: 0, ram: 0 };
+      const tr = el('tr', 'acc');
+      const name = el('td');
+      name.append(el('span', 'dot ' + a.status), document.createTextNode(a.name));
+      const bar = el('div', 'bar'); const fill = el('i'); fill.style.width = Math.round((m.cpu / max) * 100) + '%'; bar.append(fill);
+      name.append(bar);
+      tr.append(name, el('td', 'st', STATUS[a.status] || ''), el('td', '', a.enabled ? m.cpu + '%' : '–'), el('td', '', a.enabled ? fmtRam(m.ram) : '–'));
+      tr.onclick = () => a.enabled && grid.showMain(i);
+      tb.append(tr);
+    });
+    if (metrics) {
+      const app = metrics.rows[metrics.rows.length - 1];
+      const tr = el('tr', 'app');
+      tr.append(el('td', '', 'App'), el('td', 'st', 'janela, vídeo, rede'), el('td', '', app.cpu + '%'), el('td', '', fmtRam(app.ram)));
+      tb.append(tr);
+      const tt = el('tr', 'total');
+      tt.append(el('td', '', 'Total'), el('td'), el('td', '', metrics.total.cpu + '%'), el('td', '', fmtRam(metrics.total.ram)));
+      tb.append(tt);
+      document.getElementById('cores').textContent = `${metrics.cores} núcleos`;
+    }
+  }
+  grid.onState((s) => { accounts = s.accounts; if (s.metrics) metrics = s.metrics; render(); });
+  grid.onMetrics((m) => { metrics = m; render(); });
+</script>
+</body>
+</html>
