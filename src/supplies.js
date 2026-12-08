@@ -12,11 +12,24 @@ const SNAPSHOT_JS = `(() => {
   const P = window.__pokeidleHunt;
   if (!P || typeof P.on !== 'function') return { hunt: false };
   const w = (window.__pokeidleGridWatch ??= (() => {
-    const w = { eu: null, at: 0, bolas: [], itens: [] };
+    const w = { eu: null, at: 0, bolas: [], nossos: [], catalogo: null, itens: [] };
+    const doTipo = (lista) => (lista || []).filter((i) => i && (i.category === 'heal' || i.category === 'revive'))
+      .map((i) => ({ id: Number(i.id), nome: String(i.name || i.nome || 'Item ' + i.id), cat: i.category }));
+    // Poções e revives comuns ficam no catálogo do jogo (/assets/items.json, o mesmo que o jogo
+    // baixa); o welcome só traz os itens novos. Junta os dois, sem repetir.
+    const juntar = () => {
+      const m = new Map();
+      for (const i of [...(w.catalogo || []), ...w.nossos]) m.set(i.id, i);
+      w.itens = [...m.values()];
+    };
+    const baixar = (tentativa = 0) => fetch('/assets/items.json', { cache: 'force-cache' })
+      .then((r) => r.json()).then((d) => { w.catalogo = doTipo(d.items); juntar(); })
+      .catch(() => { if (tentativa < 5) setTimeout(() => baixar(tentativa + 1), 30000); });
+    baixar();
     P.on('welcome', (m) => {
       w.bolas = (m.catalogoBolas || []).map((b) => ({ id: Number(b.id), nome: String(b.nome || b.name || 'Bola ' + b.id) }));
-      w.itens = (m.itensNossos || []).filter((i) => i.category === 'heal' || i.category === 'revive')
-        .map((i) => ({ id: Number(i.id), nome: String(i.name || i.nome || 'Item ' + i.id), cat: i.category }));
+      w.nossos = doTipo(m.itensNossos);
+      juntar();
     });
     P.on('estado', (eu) => { w.eu = eu; w.at = Date.now(); });
     return w;
@@ -25,11 +38,12 @@ const SNAPSHOT_JS = `(() => {
   if (!eu) return { hunt: true, eu: false };
   const a = eu.automation || {};
   const items = {};
-  for (const i of w.itens) items[i.id] = Number(eu.items?.[i.id]) || 0;
+  const ids = new Set([...w.itens.map((i) => i.id), ...(a.potionIds || []), ...(a.reviveIds || [])].map(Number));
+  for (const id of ids) items[id] = Number(eu.items?.[id]) || 0;
   const balls = {};
   for (const [k, v] of Object.entries(eu.balls || {})) balls[k] = Number(v) || 0;
   return {
-    hunt: true, eu: true, at: w.at, bolas: w.bolas, itens: w.itens, balls, items,
+    hunt: true, eu: true, at: w.at, bolas: w.bolas, itens: w.itens, itensOk: !!w.catalogo, balls, items,
     auto: {
       ball: !!(a.autoBall || a.autoBallSemParar || a.autoBallAteCapturar),
       ballIds: (a.ballIds || []).map(Number),
@@ -44,8 +58,10 @@ const SNAPSHOT_JS = `(() => {
 })()`;
 
 /** Soma o que sobrou dos itens escolhidos (ou de todos daquele tipo, se nenhum foi escolhido). */
-function stock(ids, all, counts) {
-  const use = ids.length ? all.filter((x) => ids.includes(x.id)) : all;
+// Com itens escolhidos, conta pelo id (mesmo que o nome não esteja no catálogo).
+function stock(ids, all, counts, rotulo) {
+  const nome = new Map(all.map((x) => [x.id, x.nome]));
+  const use = ids.length ? ids.map((id) => ({ id, nome: nome.get(id) || `${rotulo} ${id}` })) : all;
   const list = use.map((x) => ({ nome: x.nome, qtd: counts[x.id] || 0 }));
   return { total: list.reduce((s, x) => s + x.qtd, 0), list };
 }
@@ -61,14 +77,17 @@ const nomes = (list) => list.map((x) => x.nome).join(', ');
 function evaluate(snap, limits) {
   const out = {};
   if (!snap?.eu) return out;
+  // Sem o catálogo de itens do jogo não dá para saber o que é poção/revive: melhor não avisar
+  // nada do que avisar errado.
+  const itensOk = snap.itensOk !== false;
   const kinds = [
-    ['bolas', snap.auto.ball, snap.auto.ballIds, snap.bolas, snap.balls, limits.lowBalls],
-    ['pocoes', snap.auto.potion, snap.auto.potionIds, snap.itens.filter((i) => i.cat === 'heal'), snap.items, limits.lowItems],
-    ['revives', snap.auto.revive, snap.auto.reviveIds, snap.itens.filter((i) => i.cat === 'revive'), snap.items, limits.lowItems],
+    ['bolas', true, 'Bola', snap.auto.ball, snap.auto.ballIds, snap.bolas, snap.balls, limits.lowBalls],
+    ['pocoes', itensOk, 'Poção', snap.auto.potion, snap.auto.potionIds, snap.itens.filter((i) => i.cat === 'heal'), snap.items, limits.lowItems],
+    ['revives', itensOk, 'Revive', snap.auto.revive, snap.auto.reviveIds, snap.itens.filter((i) => i.cat === 'revive'), snap.items, limits.lowItems],
   ];
-  for (const [kind, on, ids, all, counts, low] of kinds) {
-    if (!on || !all.length) continue;
-    const s = stock(ids, all, counts);
+  for (const [kind, ready, rotulo, on, ids, all, counts, low] of kinds) {
+    if (!on || !ready || (!ids.length && !all.length)) continue;
+    const s = stock(ids, all, counts, rotulo);
     out[kind] = { ...s, level: s.total <= 0 ? 'out' : s.total <= low ? 'low' : 'ok' };
   }
   return out;
