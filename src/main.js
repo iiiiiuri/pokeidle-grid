@@ -1,46 +1,66 @@
-// Pokeidle Grid — até 4 contas do pokeidle.io numa janela só, cada uma com sessão isolada.
-const { app, BaseWindow, WebContentsView, session, ipcMain, shell, Menu } = require('electron');
+// Pokeidle Grid — até 4 contas de jogos idle de navegador numa janela só, cada uma com sessão isolada.
+const {
+  app, BaseWindow, BrowserWindow, WebContentsView, session, ipcMain, shell, Menu, screen,
+} = require('electron');
 const path = require('path');
 const fs = require('fs');
-const os = require('os');
 const { createUpdater } = require('./updater');
+const extensions = require('./extensions');
+const monitor = require('./monitor');
+const system = require('./system');
+const { notify, sendDiscord, validWebhook } = require('./notify');
 
 const GAME_URL = 'https://pokeidle.io/app';
 const TOOLBAR_H = 40;
 const GAP = 2;
+// O jogo permite no máximo 4 contas por jogador. Passar disso pode dar banimento permanente.
 const N = 4;
+const LAYOUTS = ['grid', 'columns', 'focus'];
 
-// Modos de economia, para a conta ativa (com o foco) e para as outras.
+// Modos de economia, para a conta ativa (com o foco) e para as outras visíveis.
 // fps: limite de quadros por segundo (0 = sem limite). pauseLoops: pausa animações decorativas em loop.
 const FPS_MODES = {
   normal: { active: { fps: 0, pauseLoops: false }, other: { fps: 0, pauseLoops: false } },
   economia: { active: { fps: 30, pauseLoops: false }, other: { fps: 30, pauseLoops: true } },
   maxima: { active: { fps: 15, pauseLoops: true }, other: { fps: 5, pauseLoops: true } },
 };
-// Link de apoio (vem do campo "funding" do package.json). Abre no navegador padrão.
+// Modo leve: conta fora da tela desenha 1 quadro por segundo, sem animações e sem som. O jogo segue rodando.
+const LITE = { fps: 1, pauseLoops: true };
+
 const SUPPORT_URL = require('../package.json').funding.url;
 
-// Extensões que tentamos importar do navegador do usuário (Chrome Web Store id -> nome).
-const EXTENSIONS = {
-  mhnplloljgchpfpcpbhmcokmnefodjnh: '/hunt for PokeIdle',
-};
+// ---------- Configuração ----------
 
 const configPath = () => path.join(app.getPath('userData'), 'config.json');
 
-function loadConfig() {
-  const def = {
-    accounts: Array.from({ length: N }, (_, i) => ({ name: `Pokeidle${i + 1}`, enabled: true })),
+function defaults() {
+  return {
+    accounts: Array.from({ length: N }, (_, i) => ({
+      name: `Pokeidle${i + 1}`, enabled: true, url: GAME_URL, extensions: [extensions.HUNT_ID],
+    })),
     layout: 'grid',
     focus: 0,
     fpsMode: 'economia',
+    lite: true,
     bounds: { width: 1600, height: 960 },
+    system: { closeToTray: false, preventSleep: false, autoReloadMin: 0 },
+    notify: { desktop: true, discordWebhook: '', accountDown: true },
+    report: { open: false, bounds: null },
   };
-  try {
-    const c = JSON.parse(fs.readFileSync(configPath(), 'utf8'));
-    return { ...def, ...c, accounts: def.accounts.map((a, i) => ({ ...a, ...(c.accounts || [])[i] })) };
-  } catch {
-    return def;
-  }
+}
+
+function loadConfig() {
+  const def = defaults();
+  let c = {};
+  try { c = JSON.parse(fs.readFileSync(configPath(), 'utf8')); } catch {}
+  return {
+    ...def,
+    ...c,
+    system: { ...def.system, ...c.system },
+    notify: { ...def.notify, ...c.notify },
+    report: { ...def.report, ...c.report },
+    accounts: def.accounts.map((a, i) => ({ ...a, ...(c.accounts || [])[i] })),
+  };
 }
 
 let config;
@@ -49,153 +69,83 @@ function saveConfig() {
   fs.writeFileSync(configPath(), JSON.stringify(config, null, 2));
 }
 
-// ---------- Extensões ----------
+const safeUrl = (u) => {
+  try { const x = new URL(String(u).trim()); return x.protocol === 'https:' ? x.href : null; } catch { return null; }
+};
+const originOf = (u) => { try { return new URL(u).origin; } catch { return null; } };
 
-function cmpVersion(a, b) {
-  const pa = a.split(/[._]/).map(Number), pb = b.split(/[._]/).map(Number);
-  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
-    const d = (pa[i] || 0) - (pb[i] || 0);
-    if (d) return d;
-  }
-  return 0;
-}
+// ---------- Estado ----------
 
-// Procura a versão mais nova da extensão nos perfis dos navegadores Chromium instalados.
-function findInBrowsers(id) {
-  const roots = [
-    '.config/google-chrome', '.config/google-chrome-beta', '.config/chromium',
-    '.config/BraveSoftware/Brave-Browser', '.config/vivaldi', '.config/microsoft-edge',
-    'snap/chromium/common/chromium', '.var/app/com.google.Chrome/config/google-chrome',
-  ].map((r) => path.join(os.homedir(), r));
-  let best = null;
-  for (const root of roots) {
-    let profiles = [];
-    try { profiles = fs.readdirSync(root); } catch { continue; }
-    for (const p of profiles) {
-      const extDir = path.join(root, p, 'Extensions', id);
-      let versions = [];
-      try { versions = fs.readdirSync(extDir); } catch { continue; }
-      for (const v of versions) {
-        const dir = path.join(extDir, v);
-        if (!fs.existsSync(path.join(dir, 'manifest.json'))) continue;
-        const ver = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8')).version;
-        if (!best || cmpVersion(ver, best.version) > 0) best = { dir, version: ver };
-      }
-    }
-  }
-  return best;
-}
-
-// Copia a extensão para a pasta do app (só se a do navegador for mais nova) e devolve o caminho.
-function prepareExtensions() {
-  const out = [];
-  const base = path.join(app.getPath('userData'), 'extensions');
-  for (const [id, name] of Object.entries(EXTENSIONS)) {
-    const dest = path.join(base, id);
-    let local = null;
-    try { local = JSON.parse(fs.readFileSync(path.join(dest, 'manifest.json'), 'utf8')).version; } catch {}
-    const found = findInBrowsers(id);
-    if (found && (!local || cmpVersion(found.version, local) > 0)) {
-      fs.rmSync(dest, { recursive: true, force: true });
-      fs.cpSync(found.dir, dest, { recursive: true });
-      fs.rmSync(path.join(dest, '_metadata'), { recursive: true, force: true });
-      local = found.version;
-    }
-    // Pastas extras: userData/extensions/<qualquer>/manifest.json também são carregadas.
-    out.push({ id, name, dir: local ? dest : null, version: local });
-  }
-  try {
-    for (const d of fs.readdirSync(base)) {
-      if (EXTENSIONS[d]) continue;
-      const dir = path.join(base, d);
-      if (fs.existsSync(path.join(dir, 'manifest.json'))) {
-        const m = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'));
-        out.push({ id: d, name: m.name, dir, version: m.version });
-      }
-    }
-  } catch {}
-  return out;
-}
-
-async function loadExtensionsInto(ses, exts) {
-  const api = ses.extensions || ses; // Electron novo: ses.extensions; antigo: ses.loadExtension
-  const loaded = [];
-  for (const e of exts) {
-    if (!e.dir) continue;
-    try {
-      await api.loadExtension(e.dir, { allowFileAccess: false });
-      loaded.push(e.name);
-    } catch (err) {
-      console.error(`Falha ao carregar ${e.name}:`, err.message);
-    }
-  }
-  return loaded;
-}
-
-// ---------- Janela ----------
-
-let win, toolbar;
+let win, toolbar, settingsWin = null, reportWin = null;
+let quitting = false;
 const views = [];
-let extStatus = [];
+const loadedExt = Array.from({ length: N }, () => new Map()); // id da biblioteca -> id no Electron
+const runtime = Array.from({ length: N }, () => ({ status: 'off', lastReload: Date.now(), since: Date.now() }));
 let updater = null;
 let activeIdx = 0; // conta com o foco do teclado (ou a conta focada no modo foco)
+let lastMetrics = null;
+
+const enabledIdx = () => config.accounts.map((a, i) => i).filter((i) => config.accounts[i].enabled);
+
+function isVisible(i) {
+  if (!config.accounts[i].enabled || !win?.isVisible() || win.isMinimized()) return false;
+  if (config.layout === 'focus' && enabledIdx().includes(config.focus)) return i === config.focus;
+  return true;
+}
 
 function fpsFor(i) {
+  if (config.lite && !isVisible(i)) return LITE;
   const m = FPS_MODES[config.fpsMode] || FPS_MODES.normal;
   return i === activeIdx ? m.active : m.other;
 }
+
 function applyFps() {
-  views.forEach((v, i) => v && !v.webContents.isDestroyed() && v.webContents.send('fps', fpsFor(i)));
+  views.forEach((v, i) => {
+    if (!v || v.webContents.isDestroyed()) return;
+    v.webContents.send('fps', fpsFor(i));
+    v.webContents.setAudioMuted(config.lite && !isVisible(i));
+  });
 }
+
 function setActive(i) {
   if (activeIdx === i) return;
   activeIdx = i;
   applyFps();
 }
 
+// ---------- Layout ----------
+
 function layout() {
   if (!win) return;
   const { width, height } = win.getContentBounds();
   toolbar.setBounds({ x: 0, y: 0, width, height: TOOLBAR_H });
   const H = height - TOOLBAR_H;
-  const active = views.map((v, i) => i).filter((i) => config.accounts[i].enabled);
+  const active = enabledIdx();
 
   views.forEach((v) => v && v.setVisible(false));
-  if (!active.length) return;
-
-  if (config.layout === 'focus' && active.includes(config.focus)) {
-    const v = views[config.focus];
-    v.setVisible(true);
-    v.setBounds({ x: 0, y: TOOLBAR_H, width, height: H });
-    return;
+  if (active.length) {
+    if (config.layout === 'focus' && active.includes(config.focus)) {
+      const v = views[config.focus];
+      v.setVisible(true);
+      v.setBounds({ x: 0, y: TOOLBAR_H, width, height: H });
+    } else {
+      // Grade: 1 = cheia, 2 = lado a lado, 3-4 = 2x2. Colunas: todas lado a lado.
+      const cols = config.layout === 'columns' ? active.length : (active.length === 1 ? 1 : 2);
+      const rows = Math.ceil(active.length / cols);
+      const w = Math.floor((width - GAP * (cols - 1)) / cols);
+      const h = Math.floor((H - GAP * (rows - 1)) / rows);
+      active.forEach((idx, k) => {
+        const c = k % cols, r = Math.floor(k / cols);
+        views[idx].setVisible(true);
+        views[idx].setBounds({ x: c * (w + GAP), y: TOOLBAR_H + r * (h + GAP), width: w, height: h });
+      });
+    }
   }
-
-  // Grade: 1 conta = cheia, 2 = lado a lado, 3-4 = 2x2.
-  const cols = active.length === 1 ? 1 : 2;
-  const rows = active.length <= 2 ? 1 : 2;
-  const w = Math.floor((width - GAP * (cols - 1)) / cols);
-  const h = Math.floor((H - GAP * (rows - 1)) / rows);
-  active.forEach((idx, k) => {
-    const c = k % cols, r = Math.floor(k / cols);
-    const v = views[idx];
-    v.setVisible(true);
-    v.setBounds({ x: c * (w + GAP), y: TOOLBAR_H + r * (h + GAP), width: w, height: h });
-  });
-}
-
-function sendState() {
-  if (!toolbar) return;
-  toolbar.webContents.send('state', {
-    accounts: config.accounts,
-    layout: config.layout,
-    focus: config.focus,
-    extensions: extStatus,
-    update: updater ? updater.state() : null,
-    fpsMode: config.fpsMode,
-  });
+  applyFps();
 }
 
 function setLayout(mode, idx) {
+  if (!LAYOUTS.includes(mode)) return;
   config.layout = mode;
   if (typeof idx === 'number') config.focus = idx;
   if (mode === 'focus') setActive(config.focus);
@@ -205,30 +155,97 @@ function setLayout(mode, idx) {
   if (mode === 'focus') views[config.focus]?.webContents.focus();
 }
 
-// Atalhos que funcionam com o foco em qualquer conta.
+// ---------- Estado para a barra, o relatório e as configurações ----------
+
+function publicState() {
+  return {
+    accounts: config.accounts.map((a, i) => ({ ...a, status: runtime[i].status })),
+    layout: config.layout,
+    focus: config.focus,
+    fpsMode: config.fpsMode,
+    lite: config.lite,
+    update: updater ? updater.state() : null,
+    metrics: lastMetrics,
+    reportOpen: !!reportWin,
+    extensions: extensions.list().map(({ dir, ...e }) => e),
+  };
+}
+
+function sendState() {
+  const s = publicState();
+  for (const w of [toolbar?.webContents, reportWin?.webContents, settingsWin?.webContents]) {
+    if (w && !w.isDestroyed()) w.send('state', s);
+  }
+}
+
+// ---------- Atalhos ----------
+
 function handleShortcut(event, input, idx) {
   if (input.type !== 'keyDown') return;
   const ctrl = input.control || input.meta;
-  if (ctrl && /^[1-4]$/.test(input.key)) {
-    setLayout('focus', Number(input.key) - 1);
-  } else if (ctrl && input.key.toLowerCase() === 'g') {
-    setLayout('grid');
-  } else if (input.key === 'F5' && typeof idx === 'number') {
-    views[idx].webContents.reload();
-  } else if (ctrl && input.shift && input.key.toLowerCase() === 'i' && typeof idx === 'number') {
-    views[idx].webContents.toggleDevTools();
-  } else {
-    return;
-  }
+  const k = input.key.toLowerCase();
+  if (ctrl && /^[1-4]$/.test(input.key)) setLayout('focus', Number(input.key) - 1);
+  else if (ctrl && k === 'g') setLayout('grid');
+  else if (ctrl && k === 'l') setLayout('columns');
+  else if (ctrl && k === ',') openSettings();
+  else if (input.key === 'F5' && typeof idx === 'number') reloadAccount(idx);
+  else if (ctrl && input.shift && k === 'i' && typeof idx === 'number') views[idx].webContents.toggleDevTools();
+  else return;
   event.preventDefault();
 }
 
-async function createAccountView(i, exts) {
-  const ses = session.fromPartition(`persist:conta${i + 1}`);
+// ---------- Contas ----------
+
+function setStatus(i, status) {
+  const r = runtime[i];
+  if (r.status === status) return;
+  const prev = r.status;
+  r.status = status;
+  r.since = Date.now();
+  const name = config.accounts[i].name;
+  if (config.notify.accountDown) {
+    if (status === 'crashed') notify(config, `crash${i}`, `⚠️ ${name} parou (a página fechou). Recarregando sozinha.`);
+    if (status === 'unresponsive') notify(config, `hang${i}`, `⚠️ ${name} travou e não responde.`);
+    if (status === 'login' && prev === 'ok') notify(config, `login${i}`, `🔒 ${name} saiu da conta (caiu no login).`);
+    if (status === 'error') notify(config, `err${i}`, `⚠️ ${name} não conseguiu carregar o jogo.`);
+  }
+  sendState();
+}
+
+function reloadAccount(i) {
+  runtime[i].lastReload = Date.now();
+  views[i]?.webContents.reload();
+}
+
+async function syncExtensions(i) {
+  const ses = views[i].webContents.session;
+  const want = new Set(config.accounts[i].extensions || []);
+  const lib = new Map(extensions.list().map((e) => [e.id, e]));
+  let changed = false;
+  for (const [libId, elId] of loadedExt[i]) {
+    if (!want.has(libId) || !lib.has(libId)) {
+      try { ses.extensions.removeExtension(elId); } catch {}
+      loadedExt[i].delete(libId);
+      changed = true;
+    }
+  }
+  for (const id of want) {
+    if (loadedExt[i].has(id) || !lib.has(id)) continue;
+    try {
+      const ext = await ses.extensions.loadExtension(lib.get(id).dir, { allowFileAccess: false });
+      loadedExt[i].set(id, ext.id);
+      changed = true;
+    } catch (err) {
+      console.error(`Falha ao carregar ${id} na conta ${i + 1}:`, err.message);
+    }
+  }
+  return changed;
+}
+
+function createAccountView(i) {
   // O user agent fica o padrão do Electron, igual em página, iframes e workers.
   // Trocar só em parte deixa a identidade inconsistente e faz o Cloudflare recusar a verificação.
-  const loaded = await loadExtensionsInto(ses, exts);
-
+  const ses = session.fromPartition(`persist:conta${i + 1}`);
   const v = new WebContentsView({
     webPreferences: {
       session: ses,
@@ -242,38 +259,147 @@ async function createAccountView(i, exts) {
   const wc = v.webContents;
   wc.on('before-input-event', (e, input) => handleShortcut(e, input, i));
   wc.on('focus', () => setActive(i));
-  // Links para fora do jogo abrem no navegador padrão; janelas do próprio jogo ficam na conta.
+  // Links do próprio jogo ficam na conta; o resto abre no navegador padrão.
   wc.setWindowOpenHandler(({ url }) => {
-    if (/^https:\/\/([^/]+\.)?pokeidle\.io\//.test(url)) {
-      wc.loadURL(url);
-    } else if (/^https?:/.test(url)) {
-      shell.openExternal(url);
-    }
+    if (originOf(url) === originOf(config.accounts[i].url)) wc.loadURL(url);
+    else if (/^https?:/.test(url)) shell.openExternal(url);
     return { action: 'deny' };
   });
+  wc.on('did-start-loading', () => config.accounts[i].enabled && setStatus(i, 'loading'));
+  wc.on('dom-ready', () => config.accounts[i].enabled && setTimeout(() => checkAccount(i), 1500));
+  wc.on('did-stop-loading', () => config.accounts[i].enabled && checkAccount(i));
+  wc.on('did-fail-load', (_e, code, _d, _u, isMain) => { if (isMain && code !== -3 && config.accounts[i].enabled) setStatus(i, 'error'); });
+  wc.on('render-process-gone', (_e, d) => {
+    if (d.reason === 'clean-exit') return;
+    setStatus(i, 'crashed');
+    setTimeout(() => config.accounts[i].enabled && reloadAccount(i), 5000);
+  });
+  wc.on('unresponsive', () => setStatus(i, 'unresponsive'));
+  wc.on('responsive', () => checkAccount(i));
   wc.on('context-menu', (_e, p) => {
     Menu.buildFromTemplate([
-      { label: `${config.accounts[i].name}`, enabled: false },
+      { label: config.accounts[i].name, enabled: false },
       { type: 'separator' },
-      { label: 'Recarregar (F5)', click: () => wc.reload() },
-      { label: 'Voltar ao jogo', click: () => wc.loadURL(GAME_URL) },
+      { label: 'Recarregar (F5)', click: () => reloadAccount(i) },
+      { label: 'Voltar ao jogo', click: () => wc.loadURL(config.accounts[i].url) },
       { label: config.layout === 'focus' ? 'Voltar à grade (Ctrl+G)' : `Focar esta conta (Ctrl+${i + 1})`,
         click: () => (config.layout === 'focus' ? setLayout('grid') : setLayout('focus', i)) },
       { type: 'separator' },
       { label: 'Copiar', role: 'copy', enabled: p.editFlags.canCopy },
       { label: 'Colar', role: 'paste', enabled: p.editFlags.canPaste },
       { type: 'separator' },
+      { label: 'Configurações da conta…', click: () => openSettings() },
       { label: 'Ferramentas de desenvolvedor', click: () => wc.toggleDevTools() },
     ]).popup();
   });
   win.contentView.addChildView(v);
   views[i] = v;
-  if (config.accounts[i].enabled) wc.loadURL(GAME_URL);
-  return loaded;
 }
+
+// Conta logada? Olha se a página está mostrando um campo de senha (tela de login).
+async function checkAccount(i) {
+  const wc = views[i]?.webContents;
+  if (!wc || wc.isDestroyed() || !config.accounts[i].enabled) return;
+  if (['crashed', 'unresponsive'].includes(runtime[i].status)) return;
+  try {
+    const login = await wc.executeJavaScript('!!document.querySelector(\'input[type="password"]\')', true);
+    setStatus(i, login ? 'login' : 'ok');
+  } catch { /* página trocando */ }
+}
+
+function startAccount(i) {
+  const a = config.accounts[i];
+  if (a.enabled) {
+    runtime[i].lastReload = Date.now();
+    views[i].webContents.loadURL(a.url);
+  } else {
+    views[i].webContents.loadURL('about:blank'); // desliga a conta sem apagar o login
+    setStatus(i, 'off');
+  }
+}
+
+// ---------- Rotinas ----------
+
+function tickMonitor() {
+  lastMetrics = monitor.sample(config.accounts.map((a, i) => ({ name: a.name, wc: views[i]?.webContents })));
+  const s = { metrics: lastMetrics };
+  for (const w of [toolbar?.webContents, reportWin?.webContents]) if (w && !w.isDestroyed()) w.send('metrics', s.metrics);
+}
+
+function tickAutoReload() {
+  const min = Number(config.system.autoReloadMin) || 0;
+  if (min <= 0) return;
+  const inUse = win?.isFocused() ? activeIdx : -1; // a conta que você está usando não recarrega
+  for (const i of enabledIdx()) {
+    if (i === inUse) continue;
+    if (Date.now() - runtime[i].lastReload >= min * 60 * 1000) reloadAccount(i);
+  }
+}
+
+// ---------- Janelas auxiliares ----------
+
+function openSettings() {
+  if (settingsWin) { settingsWin.show(); settingsWin.focus(); return; }
+  settingsWin = new BrowserWindow({
+    width: 720, height: 760, title: 'Configurações · Pokeidle Grid', backgroundColor: '#1b1d22',
+    autoHideMenuBar: true,
+    webPreferences: { preload: path.join(__dirname, 'panel-preload.js'), contextIsolation: true, sandbox: true },
+  });
+  settingsWin.loadFile(path.join(__dirname, 'settings.html'));
+  settingsWin.webContents.on('did-finish-load', sendState);
+  settingsWin.on('closed', () => { settingsWin = null; });
+}
+
+function openReport() {
+  if (reportWin) { reportWin.show(); return; }
+  const b = config.report.bounds;
+  const wa = screen.getPrimaryDisplay().workArea;
+  reportWin = new BrowserWindow({
+    width: b?.width || 340, height: b?.height || 300,
+    x: b?.x ?? wa.x + wa.width - 360, y: b?.y ?? wa.y + 20,
+    title: 'Relatório · Pokeidle Grid', backgroundColor: '#1b1d22', alwaysOnTop: true,
+    autoHideMenuBar: true, minimizable: false, maximizable: false, skipTaskbar: true,
+    webPreferences: { preload: path.join(__dirname, 'panel-preload.js'), contextIsolation: true, sandbox: true },
+  });
+  reportWin.setAlwaysOnTop(true, 'floating');
+  reportWin.loadFile(path.join(__dirname, 'report.html'));
+  reportWin.webContents.on('did-finish-load', () => { sendState(); tickMonitor(); });
+  const save = () => { config.report.bounds = reportWin.getBounds(); saveConfig(); };
+  reportWin.on('moved', save);
+  reportWin.on('resized', save);
+  reportWin.on('closed', () => {
+    reportWin = null;
+    if (!quitting) { config.report.open = false; saveConfig(); sendState(); }
+  });
+  config.report.open = true;
+  saveConfig();
+  sendState();
+}
+
+function toggleReport() {
+  if (reportWin) reportWin.close(); else openReport();
+}
+
+function showMain() {
+  if (!win) return;
+  win.show();
+  if (win.isMinimized()) win.restore();
+  win.focus();
+  layout();
+}
+
+function applySystem() {
+  system.setPreventSleep(!!config.system.preventSleep);
+  if (config.system.closeToTray) {
+    system.createTray({ onShow: showMain, onReport: openReport, onQuit: () => { quitting = true; app.quit(); } });
+  }
+}
+
+// ---------- Janela principal ----------
 
 async function createWindow() {
   config = loadConfig();
+  extensions.migrate();
   win = new BaseWindow({
     width: config.bounds.width,
     height: config.bounds.height,
@@ -292,17 +418,25 @@ async function createWindow() {
   toolbar.webContents.loadFile(path.join(__dirname, 'toolbar.html'));
   toolbar.webContents.on('did-finish-load', sendState);
 
-  const exts = prepareExtensions();
-  let loaded = [];
-  for (let i = 0; i < N; i++) loaded = await createAccountView(i, exts);
-  extStatus = exts.map((e) => ({ name: e.name, version: e.version, ok: loaded.includes(e.name) }));
+  // Extensões: garante as que alguma conta usa (navegador primeiro, Chrome Web Store se faltar).
+  const wanted = new Set(config.accounts.flatMap((a) => a.extensions || []));
+  for (const id of wanted) {
+    try { await extensions.ensure(id, { refreshStore: true }); } catch (err) { console.error(`Extensão ${id}:`, err.message); }
+  }
+
+  for (let i = 0; i < N; i++) {
+    createAccountView(i);
+    await syncExtensions(i);
+    startAccount(i);
+  }
 
   updater = createUpdater(sendState);
   layout();
   sendState();
-  win.on('resize', layout);
-  win.on('maximize', layout);
-  win.on('unmaximize', layout);
+  applySystem();
+  if (config.report.open) openReport();
+
+  for (const ev of ['resize', 'maximize', 'unmaximize', 'show', 'hide', 'minimize', 'restore']) win.on(ev, layout);
   const remember = () => {
     config.maximized = win.isMaximized();
     if (!config.maximized) {
@@ -312,8 +446,22 @@ async function createWindow() {
     saveConfig();
   };
   win.on('resized', remember);
-  win.on('close', remember);
+  win.on('close', (e) => {
+    remember();
+    if (config.system.closeToTray && !quitting) {
+      e.preventDefault(); // fechar só esconde: as contas continuam rodando
+      win.hide();
+      return;
+    }
+    quitting = true;
+    reportWin?.close();
+    settingsWin?.close();
+  });
   win.on('closed', () => app.quit());
+
+  setInterval(tickMonitor, 2000);
+  setInterval(() => enabledIdx().forEach(checkAccount), 20000);
+  setInterval(tickAutoReload, 60000);
   if (process.env.POKEIDLE_GRID_SELFTEST) selfTest(process.env.POKEIDLE_GRID_SELFTEST);
 }
 
@@ -325,23 +473,41 @@ async function selfTest(dir) {
   for (let i = 0; i < N; i++) {
     const wc = views[i].webContents;
     const hunt = await wc.executeJavaScript('typeof window.__pokeidleHunt').catch((e) => 'erro: ' + e.message);
-    res.push({ conta: i + 1, url: wc.getURL(), hunt, bounds: views[i].getBounds(), visible: views[i].getVisible?.() });
+    res.push({ conta: i + 1, url: wc.getURL(), hunt, status: runtime[i].status, bounds: views[i].getBounds(), visible: views[i].getVisible?.() });
     fs.writeFileSync(path.join(dir, `conta${i + 1}.png`), (await wc.capturePage()).toPNG());
   }
   fs.writeFileSync(path.join(dir, 'toolbar.png'), (await toolbar.webContents.capturePage()).toPNG());
-  console.log('SELFTEST', JSON.stringify({ ext: extStatus, ua: views[0].webContents.getUserAgent(), res }, null, 1));
+  openReport();
+  openSettings();
+  await new Promise((r) => setTimeout(r, 3000));
+  fs.writeFileSync(path.join(dir, 'report.png'), (await reportWin.webContents.capturePage()).toPNG());
+  fs.writeFileSync(path.join(dir, 'settings.png'), (await settingsWin.webContents.capturePage()).toPNG());
+  console.log('SELFTEST', JSON.stringify({ ext: extensions.list().map(({ dir: _d, ...e }) => e), metrics: lastMetrics, res }, null, 1));
+  quitting = true;
   app.quit();
 }
 
+// ---------- IPC ----------
+
 ipcMain.on('layout', (_e, mode, idx) => setLayout(mode, idx));
 ipcMain.on('reload', (_e, idx) => {
-  if (idx === 'all') views.forEach((v, i) => config.accounts[i].enabled && v.webContents.reload());
-  else views[idx]?.webContents.reload();
+  if (idx === 'all') enabledIdx().forEach(reloadAccount);
+  else if (views[idx]) reloadAccount(idx);
 });
 ipcMain.on('rename', (_e, idx, name) => {
   name = String(name).trim().slice(0, 30);
-  if (name) config.accounts[idx].name = name;
+  if (name && config.accounts[idx]) config.accounts[idx].name = name;
   saveConfig();
+  sendState();
+});
+ipcMain.on('toggle', (_e, idx) => {
+  const a = config.accounts[idx];
+  if (!a) return;
+  a.enabled = !a.enabled;
+  startAccount(idx);
+  if (!a.enabled && config.layout === 'focus' && config.focus === idx) config.layout = 'grid';
+  saveConfig();
+  layout();
   sendState();
 });
 ipcMain.on('fps-get', (e) => {
@@ -357,18 +523,103 @@ ipcMain.on('fps-mode', (_e, mode) => {
 });
 ipcMain.on('update', () => updater?.action());
 ipcMain.on('support', () => shell.openExternal(SUPPORT_URL));
-ipcMain.on('toggle', (_e, idx) => {
-  const a = config.accounts[idx];
-  a.enabled = !a.enabled;
-  const wc = views[idx].webContents;
-  if (a.enabled) wc.loadURL(GAME_URL);
-  else wc.loadURL('about:blank'); // desliga a conta sem apagar o login
-  if (!a.enabled && config.layout === 'focus' && config.focus === idx) config.layout = 'grid';
+ipcMain.on('open-settings', () => openSettings());
+ipcMain.on('toggle-report', () => toggleReport());
+ipcMain.on('show-main', (_e, idx) => { showMain(); if (typeof idx === 'number') setLayout('focus', idx); });
+
+// Configurações
+ipcMain.handle('settings:get', () => ({
+  config: {
+    ...config,
+    system: { ...config.system, autostart: system.isAutostart() },
+  },
+  defaults: { url: GAME_URL, huntId: extensions.HUNT_ID },
+  state: publicState(),
+}));
+
+ipcMain.handle('settings:set', async (_e, patch) => {
+  const out = { ok: true };
+  if (patch.lite !== undefined) config.lite = !!patch.lite;
+  if (patch.system) {
+    const s = patch.system;
+    if (s.closeToTray !== undefined) config.system.closeToTray = !!s.closeToTray;
+    if (s.preventSleep !== undefined) config.system.preventSleep = !!s.preventSleep;
+    if (s.autoReloadMin !== undefined) config.system.autoReloadMin = Math.max(0, Math.min(1440, Number(s.autoReloadMin) || 0));
+    if (s.autostart !== undefined) system.setAutostart(!!s.autostart);
+  }
+  if (patch.notify) {
+    const n = patch.notify;
+    if (n.desktop !== undefined) config.notify.desktop = !!n.desktop;
+    if (n.accountDown !== undefined) config.notify.accountDown = !!n.accountDown;
+    if (n.discordWebhook !== undefined) {
+      const w = String(n.discordWebhook).trim();
+      if (w && !validWebhook(w)) return { ok: false, error: 'Webhook do Discord inválido. Copie em Discord → Configurações do canal → Integrações → Webhooks.' };
+      config.notify.discordWebhook = w;
+    }
+  }
+  if (patch.account) {
+    const { idx, name, url, extensions: exts } = patch.account;
+    const a = config.accounts[idx];
+    if (!a) return { ok: false, error: 'Conta inválida' };
+    let reload = false;
+    if (name !== undefined && String(name).trim()) a.name = String(name).trim().slice(0, 30);
+    if (url !== undefined) {
+      const u = safeUrl(url);
+      if (!u) return { ok: false, error: 'O endereço precisa começar com https://' };
+      if (u !== a.url) { a.url = u; reload = true; }
+    }
+    if (Array.isArray(exts)) {
+      a.extensions = exts.filter((id) => /^[a-p]{32}$/.test(id));
+      if (await syncExtensions(idx)) reload = true;
+    }
+    if (reload && a.enabled) startAccount(idx);
+  }
   saveConfig();
+  applySystem();
   layout();
   sendState();
+  return out;
 });
 
+ipcMain.handle('ext:add', async (_e, input) => {
+  const id = extensions.parseId(input);
+  if (!id) return { ok: false, error: 'Cole o link da extensão na Chrome Web Store (ou o id de 32 letras).' };
+  try {
+    const e = await extensions.ensure(id);
+    sendState();
+    return { ok: true, ext: { id: e.id, name: e.name, version: e.version, source: e.source } };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+});
+
+ipcMain.handle('ext:remove', async (_e, id) => {
+  config.accounts.forEach((a) => { a.extensions = (a.extensions || []).filter((x) => x !== id); });
+  for (let i = 0; i < N; i++) if (await syncExtensions(i)) startAccount(i);
+  extensions.remove(id);
+  saveConfig();
+  sendState();
+  return { ok: true };
+});
+
+ipcMain.handle('notify:test', async () => {
+  if (!config.notify.discordWebhook) return { ok: false, error: 'Salve um webhook do Discord primeiro.' };
+  try {
+    await sendDiscord(config.notify.discordWebhook, '✅ Teste do **Pokeidle Grid**: os avisos vão chegar aqui.');
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+});
+
+// ---------- App ----------
+
 app.setName('Pokeidle Grid');
-app.whenReady().then(createWindow);
-app.on('window-all-closed', () => app.quit());
+if (!app.requestSingleInstanceLock()) {
+  app.quit(); // já está aberto: a outra instância mostra a janela
+} else {
+  app.on('second-instance', showMain);
+  app.whenReady().then(createWindow);
+  app.on('before-quit', () => { quitting = true; });
+  app.on('window-all-closed', () => { if (!config?.system.closeToTray || quitting) app.quit(); });
+}

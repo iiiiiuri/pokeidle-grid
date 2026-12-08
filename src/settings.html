@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Configurações · Pokeidle Grid</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 18px 22px 40px; background: #1b1d22; color: #e6e6e6; font: 14px system-ui, sans-serif; }
+  h1 { font-size: 18px; margin: 0 0 4px; color: #ffcb3d; }
+  h2 { font-size: 14px; margin: 26px 0 10px; color: #fff; border-bottom: 1px solid #2c2f36; padding-bottom: 6px; }
+  p.sub, .hint { color: #9aa3b2; font-size: 12px; margin: 4px 0 0; line-height: 1.45; }
+  .card { background: #22252c; border: 1px solid #2c2f36; border-radius: 10px; padding: 12px; margin-bottom: 10px; }
+  .row { display: flex; gap: 8px; align-items: center; margin: 6px 0; flex-wrap: wrap; }
+  label.lbl { width: 90px; color: #9aa3b2; font-size: 12px; }
+  input[type=text], input[type=url], select {
+    flex: 1; min-width: 160px; height: 30px; background: #15171b; color: #fff; border: 1px solid #383c45;
+    border-radius: 6px; padding: 0 8px; font: inherit; font-size: 13px;
+  }
+  input:focus, select:focus { outline: none; border-color: #4b6cf0; }
+  button {
+    background: #2a2d35; color: inherit; border: 1px solid #383c45; border-radius: 6px;
+    height: 30px; padding: 0 12px; font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap;
+  }
+  button:hover { background: #343844; }
+  button.primary { background: #3a5bd9; border-color: #4b6cf0; }
+  button.primary:hover { background: #4566e6; }
+  button.danger { color: #f87171; }
+  .switch { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0; cursor: pointer; }
+  .switch input { margin-top: 3px; width: 16px; height: 16px; accent-color: #3a5bd9; }
+  .switch b { font-weight: 500; }
+  .exts { display: flex; gap: 14px; flex-wrap: wrap; }
+  .exts label { display: flex; gap: 6px; align-items: center; font-size: 13px; cursor: pointer; }
+  .exts input { accent-color: #3a5bd9; }
+  .lib { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid #2c2f36; }
+  .lib:last-child { border-bottom: 0; }
+  .lib small { color: #9aa3b2; }
+  .msg { font-size: 12px; min-height: 16px; margin-top: 4px; }
+  .msg.ok { color: #3ecf6e; } .msg.err { color: #f87171; }
+  .acc-title { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #666; }
+  .dot.ok { background: #3ecf6e; } .dot.loading { background: #e0c341; }
+  .dot.login { background: #e8913a; } .dot.crashed, .dot.unresponsive, .dot.error { background: #f05252; }
+  code { background: #15171b; padding: 1px 5px; border-radius: 4px; font-size: 12px; }
+</style>
+</head>
+<body>
+  <h1>Configurações</h1>
+  <p class="sub">Tudo fica salvo só neste computador, em <code>~/.config/Pokeidle Grid/config.json</code>.</p>
+
+  <h2>Contas</h2>
+  <p class="hint">Cada conta pode abrir um jogo idle de navegador diferente e ter as suas próprias extensões. O jogo permite até 4 contas por jogador.</p>
+  <div id="accounts"></div>
+
+  <h2>Extensões</h2>
+  <div class="card">
+    <div id="library"></div>
+    <div class="row" style="margin-top:10px">
+      <input type="url" id="extInput" placeholder="Link da extensão na Chrome Web Store (ou o id)">
+      <button class="primary" id="extAdd">Adicionar</button>
+    </div>
+    <div class="msg" id="extMsg"></div>
+    <p class="hint">O app procura a extensão primeiro no seu navegador (Chrome, Chromium, Brave…) e, se não achar, baixa da Chrome Web Store. Depois é só marcar em quais contas ela roda.</p>
+  </div>
+
+  <h2>Desempenho</h2>
+  <div class="card">
+    <label class="switch"><input type="checkbox" id="lite"><span><b>Modo leve</b><br><span class="hint">Conta fora da tela (escondida no modo foco ou com a janela minimizada) desenha só 1 quadro por segundo, sem animações e sem som. O jogo continua rodando e farmando.</span></span></label>
+  </div>
+
+  <h2>Sistema</h2>
+  <div class="card">
+    <label class="switch"><input type="checkbox" id="closeToTray"><span><b>Fechar a janela só esconde o app</b><br><span class="hint">As contas continuam rodando. Volte pelo ícone na bandeja ou abrindo o app de novo. (No GNOME, o ícone da bandeja precisa da extensão AppIndicator.)</span></span></label>
+    <label class="switch"><input type="checkbox" id="preventSleep"><span><b>Impedir que o PC durma</b><br><span class="hint">Enquanto o app estiver aberto, o sistema não entra em suspensão. A tela ainda pode apagar.</span></span></label>
+    <label class="switch"><input type="checkbox" id="autostart"><span><b>Abrir junto com o sistema</b><br><span class="hint">Cria um atalho em <code>~/.config/autostart</code>.</span></span></label>
+    <div class="row">
+      <label class="lbl">Recarregar</label>
+      <select id="autoReloadMin">
+        <option value="0">Nunca recarregar sozinho</option>
+        <option value="30">A cada 30 minutos</option>
+        <option value="60">A cada 1 hora</option>
+        <option value="120">A cada 2 horas</option>
+        <option value="240">A cada 4 horas</option>
+        <option value="480">A cada 8 horas</option>
+      </select>
+    </div>
+    <p class="hint">Recarrega as contas de tempos em tempos, menos a que você está usando. Conta que para de vez é recarregada sozinha em 5 segundos.</p>
+  </div>
+
+  <h2>Avisos</h2>
+  <div class="card">
+    <label class="switch"><input type="checkbox" id="accountDown"><span><b>Avisar quando uma conta parar</b><br><span class="hint">Página que fechou, travou, não carregou ou caiu na tela de login.</span></span></label>
+    <label class="switch"><input type="checkbox" id="desktop"><span><b>Notificação no computador</b></span></label>
+    <div class="row">
+      <label class="lbl">Discord</label>
+      <input type="url" id="webhook" placeholder="https://discord.com/api/webhooks/…">
+      <button class="primary" id="saveWebhook">Salvar</button>
+      <button id="testWebhook">Testar</button>
+    </div>
+    <div class="msg" id="webhookMsg"></div>
+    <p class="hint">Para receber no celular, use o app do Discord: num servidor seu, abra Editar canal → Integrações → Webhooks → Novo webhook → Copiar URL, e cole aqui. Os avisos chegam como mensagem nesse canal.</p>
+  </div>
+
+<script>
+  let data = null;
+  let library = [];
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, attrs = {}, ...kids) => {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (k === 'class') e.className = v; else if (k.startsWith('on')) e[k] = v; else if (k in e) e[k] = v; else e.setAttribute(k, v);
+    }
+    e.append(...kids);
+    return e;
+  };
+  const show = (id, ok, text) => { const m = $(id); m.className = 'msg ' + (ok ? 'ok' : 'err'); m.textContent = text; };
+
+  async function save(patch, msgId) {
+    const r = await grid.setSettings(patch);
+    if (msgId) show(msgId, r.ok, r.ok ? 'Salvo ✓' : r.error);
+    else if (!r.ok) alert(r.error);
+    return r;
+  }
+
+  function renderAccounts() {
+    const box = $('accounts');
+    box.innerHTML = '';
+    data.config.accounts.forEach((a, i) => {
+      const status = data.state.accounts[i]?.status || 'off';
+      const name = el('input', { type: 'text', value: a.name, maxLength: 30 });
+      const url = el('input', { type: 'url', value: a.url });
+      const checks = library.map((e) => {
+        const c = el('input', { type: 'checkbox', checked: (a.extensions || []).includes(e.id) });
+        c.dataset.id = e.id;
+        return el('label', {}, c, `${e.name}`);
+      });
+      const msgId = 'accMsg' + i;
+      const saveBtn = el('button', {
+        class: 'primary',
+        onclick: async () => {
+          const exts = checks.map((l) => l.querySelector('input')).filter((c) => c.checked).map((c) => c.dataset.id);
+          const r = await save({ account: { idx: i, name: name.value, url: url.value, extensions: exts } }, msgId);
+          if (r.ok) await refresh();
+        },
+      }, 'Salvar conta');
+      const reset = el('button', { onclick: () => { url.value = data.defaults.url; } }, 'Pokeidle');
+      box.append(el('div', { class: 'card' },
+        el('div', { class: 'acc-title' }, el('span', { class: 'dot ' + status }), `Conta ${i + 1}`),
+        el('div', { class: 'row' }, el('label', { class: 'lbl' }, 'Nome'), name),
+        el('div', { class: 'row' }, el('label', { class: 'lbl' }, 'Endereço'), url, reset),
+        el('div', { class: 'row' }, el('label', { class: 'lbl' }, 'Extensões'),
+          library.length ? el('div', { class: 'exts' }, ...checks) : el('span', { class: 'hint' }, 'Nenhuma extensão na biblioteca.')),
+        el('div', { class: 'row' }, saveBtn, el('div', { class: 'msg', id: msgId }))));
+    });
+  }
+
+  function renderLibrary() {
+    const box = $('library');
+    box.innerHTML = '';
+    if (!library.length) { box.append(el('p', { class: 'hint' }, 'Nenhuma extensão ainda.')); return; }
+    for (const e of library) {
+      const used = data.config.accounts.filter((a) => (a.extensions || []).includes(e.id)).length;
+      box.append(el('div', { class: 'lib' },
+        el('div', {}, el('div', {}, e.name), el('small', {}, `v${e.version} · de ${e.source || '?'} · em ${used} conta(s)`)),
+        el('button', {
+          class: 'danger',
+          onclick: async () => {
+            if (!confirm(`Remover ${e.name} do app? Ela sai de todas as contas.`)) return;
+            await grid.removeExtension(e.id);
+            await refresh();
+          },
+        }, 'Remover')));
+    }
+  }
+
+  function renderSystem() {
+    const c = data.config;
+    $('lite').checked = c.lite;
+    $('closeToTray').checked = c.system.closeToTray;
+    $('preventSleep').checked = c.system.preventSleep;
+    $('autostart').checked = c.system.autostart;
+    $('autoReloadMin').value = String(c.system.autoReloadMin);
+    $('accountDown').checked = c.notify.accountDown;
+    $('desktop').checked = c.notify.desktop;
+    if (document.activeElement !== $('webhook')) $('webhook').value = c.notify.discordWebhook || '';
+  }
+
+  async function refresh() {
+    data = await grid.getSettings();
+    library = data.state.extensions;
+    renderAccounts();
+    renderLibrary();
+    renderSystem();
+  }
+
+  $('lite').onchange = (e) => save({ lite: e.target.checked });
+  for (const k of ['closeToTray', 'preventSleep', 'autostart']) $(k).onchange = (e) => save({ system: { [k]: e.target.checked } });
+  $('autoReloadMin').onchange = (e) => save({ system: { autoReloadMin: Number(e.target.value) } });
+  for (const k of ['accountDown', 'desktop']) $(k).onchange = (e) => save({ notify: { [k]: e.target.checked } });
+  $('saveWebhook').onclick = () => save({ notify: { discordWebhook: $('webhook').value } }, 'webhookMsg');
+  $('testWebhook').onclick = async () => {
+    show('webhookMsg', true, 'Enviando…');
+    const r = await grid.testDiscord();
+    show('webhookMsg', r.ok, r.ok ? 'Mensagem de teste enviada ✓' : r.error);
+  };
+  $('extAdd').onclick = async () => {
+    show('extMsg', true, 'Procurando…');
+    const r = await grid.addExtension($('extInput').value);
+    show('extMsg', r.ok, r.ok ? `${r.ext.name} v${r.ext.version} adicionada (de ${r.ext.source}). Marque nas contas abaixo ou acima.` : r.error);
+    if (r.ok) { $('extInput').value = ''; await refresh(); }
+  };
+
+  grid.onState((s) => {
+    if (!data) return;
+    data.state = s;
+    document.querySelectorAll('.acc-title .dot').forEach((d, i) => { d.className = 'dot ' + (s.accounts[i]?.status || 'off'); });
+  });
+  refresh();
+</script>
+</body>
+</html>

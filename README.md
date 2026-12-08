@@ -30,14 +30,27 @@ Para usar o **/hunt**, instale a [/hunt for PokeIdle](https://chromewebstore.goo
 | Ação | Atalho |
 |---|---|
 | Grade com todas as contas | `Ctrl+G` |
+| Todas lado a lado em colunas | `Ctrl+L` |
 | Focar uma conta (tela cheia no app) | `Ctrl+1` … `Ctrl+4` ou clique no nome |
 | Renomear conta | duplo clique no nome |
 | Ligar/desligar conta (login continua salvo) | botão ⏻ |
 | Recarregar a conta | `F5` ou botão direito → Recarregar |
 | Atualizar o app | botão de versão na barra (fica verde quando tem versão nova) |
 | Economia de CPU/GPU | seletor ⚡/🍃/🔋 na barra |
+| Relatório flutuante (CPU/RAM por conta, status) | 📊 na barra, ou clique no CPU/RAM |
+| Configurações | ⚙ na barra ou `Ctrl+,` |
 
 As contas continuam rodando quando estão escondidas ou fora de foco.
+
+### Configurações (⚙)
+- **Contas:** nome, endereço (qualquer jogo idle de navegador em `https://`) e quais extensões cada conta carrega.
+- **Extensões:** cole o link da Chrome Web Store para adicionar. O app procura primeiro no seu navegador e, se não achar, baixa da loja. Extensão que depende de recursos que o Electron não tem pode não funcionar.
+- **Modo leve:** conta fora da tela desenha 1 quadro por segundo, sem animações e sem som, e continua farmando.
+- **Sistema:** fechar a janela só esconde o app (fica na bandeja), impedir que o PC durma, abrir junto com o sistema e recarregar as contas de tempos em tempos (menos a que você está usando). Conta que para de vez volta sozinha em 5 s.
+- **Avisos:** notificação no computador e no Discord (por webhook, chega no celular pelo app do Discord) quando uma conta para, trava, não carrega ou cai no login.
+
+### Relatório flutuante (📊)
+Janela pequena por cima das outras com o status de cada conta (jogando, login, parou…) e quanto cada uma usa de CPU e RAM, além do próprio app.
 
 ### Economia de desempenho
 Um jogo idle não precisa redesenhar 60 vezes por segundo, e 4 contas a 60 FPS saturam uma placa de vídeo integrada. O seletor na barra escolhe:
@@ -61,8 +74,10 @@ O app procura versão nova nas [Releases](https://github.com/iiiiiuri/pokeidle-g
 Este projeto existe para ser fácil de conferir. Sem letra miúda:
 
 **O que o app faz**
-- Abre `https://pokeidle.io/app` em até 4 áreas, cada uma com sua própria sessão do Chromium (cookies e login separados), guardadas em `~/.config/Pokeidle Grid/`.
-- Copia a extensão /hunt **do seu próprio navegador** para `~/.config/Pokeidle Grid/extensions/` e carrega em cada conta. A extensão não vem dentro do app e não é baixada da internet por ele.
+- Abre `https://pokeidle.io/app` (ou o endereço que você escolher) em até 4 áreas, cada uma com sua própria sessão do Chromium (cookies e login separados), guardadas em `~/.config/Pokeidle Grid/`.
+- Extensões: copia do **seu próprio navegador** para `~/.config/Pokeidle Grid/extensions/`; se não achar, baixa da **Chrome Web Store** (o mesmo endereço que o Chrome usa, `clients2.google.com`), no máximo uma vez por dia para ver se há versão nova. Nenhuma extensão vem dentro do app. O código está em [`src/extensions.js`](src/extensions.js).
+- Avisos no Discord: só se você colar um webhook seu. A mensagem diz só qual conta parou e por quê, e vai só para esse webhook. O código está em [`src/notify.js`](src/notify.js).
+- Para saber se a conta está no login, olha se a página mostra um campo de senha. Não lê o que está escrito nele.
 - Abre links para fora do jogo no seu navegador padrão.
 - Procura atualizações só nas Releases deste repositório no GitHub (usando o [electron-updater](https://www.electron.build/auto-update)). Baixa e instala apenas quando você clica, e confere o hash SHA-512 do arquivo antes de instalar. O código está em [`src/updater.js`](src/updater.js).
 - No modo economia, limita o `requestAnimationFrame` da página e pausa animações CSS decorativas em loop. Não lê nem altera mais nada do jogo.
@@ -71,11 +86,11 @@ Este projeto existe para ser fácil de conferir. Sem letra miúda:
 **O que o app não faz**
 - Não joga por você: nada de cliques automáticos, bots ou macros.
 - Não lê, guarda nem envia sua senha. O login é a própria página do pokeidle.io.
-- Não tem servidor próprio, telemetria, rastreamento nem anúncios. A única conexão própria do app é a consulta de versão no GitHub.
+- Não tem servidor próprio, telemetria, rastreamento nem anúncios. As únicas conexões próprias do app são: consulta de versão no GitHub, download de extensões da Chrome Web Store e, se você configurar, o webhook do Discord.
 - Não pede nenhum pagamento. O botão **☕ Ajude o desenvolvedor** só abre o Buy Me a Coffee no seu navegador, e é opcional.
 
 **Como conferir você mesmo**
-- O código inteiro tem poucas centenas de linhas e está em [`src/`](src). O ponto de partida é [`src/main.js`](src/main.js).
+- O código inteiro está em [`src/`](src), em arquivos pequenos e comentados. O ponto de partida é [`src/main.js`](src/main.js).
 - Os arquivos de Releases são compilados pelo [GitHub Actions](.github/workflows/release.yml) a partir do código desta versão, nunca no computador de ninguém.
 - Confira o checksum:
   ```bash

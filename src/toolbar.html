@@ -11,24 +11,29 @@
     background: #1b1d22; color: #e6e6e6; font: 13px system-ui, sans-serif; user-select: none;
     border-bottom: 1px solid #2c2f36; overflow: hidden;
   }
-  .brand { font-weight: 600; margin-right: 6px; color: #ffcb3d; white-space: nowrap; }
+  .brand { font-weight: 600; margin-right: 2px; color: #ffcb3d; white-space: nowrap; }
   button {
     background: #2a2d35; color: inherit; border: 1px solid #383c45; border-radius: 6px;
     height: 28px; padding: 0 10px; font: inherit; cursor: pointer; white-space: nowrap;
   }
   button:hover { background: #343844; }
   button.on { background: #3a5bd9; border-color: #4b6cf0; }
-  .acc { display: flex; align-items: center; gap: 0; }
-  .acc button.name { border-radius: 6px 0 0 6px; }
+  .seg { display: flex; }
+  .seg button { border-radius: 0; }
+  .seg button:first-child { border-radius: 6px 0 0 6px; }
+  .seg button:last-child { border-radius: 0 6px 6px 0; border-left: 0; }
+  .acc { display: flex; align-items: center; }
+  .acc button.name { border-radius: 6px 0 0 6px; display: flex; align-items: center; gap: 6px; }
   .acc button.pw { border-radius: 0 6px 6px 0; border-left: 0; padding: 0 7px; color: #9aa; }
   .acc.off button.name { opacity: .45; text-decoration: line-through; }
   .acc.off button.pw { color: #f66; }
-  .key { opacity: .55; font-size: 11px; margin-left: 4px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #666; flex: none; }
+  .dot.ok { background: #3ecf6e; } .dot.loading { background: #e0c341; }
+  .dot.login { background: #e8913a; } .dot.crashed, .dot.unresponsive, .dot.error { background: #f05252; }
+  .key { opacity: .55; font-size: 11px; }
   input { height: 28px; width: 120px; background: #111; color: #fff; border: 1px solid #4b6cf0; border-radius: 6px; padding: 0 6px; font: inherit; }
   .sp { flex: 1; }
-  .ext { font-size: 12px; color: #8fd18f; white-space: nowrap; }
-  .ext.bad { color: #f0a35b; }
-  button.coffee { background: #ffdd00; color: #1b1d22; border-color: #e6c700; font-weight: 600; }
+  .chip { font-size: 12px; color: #9aa3b2; white-space: nowrap; font-variant-numeric: tabular-nums; }
   select {
     background: #2a2d35; color: inherit; border: 1px solid #383c45; border-radius: 6px;
     height: 28px; padding: 0 6px; font: inherit; cursor: pointer;
@@ -38,32 +43,48 @@
   button.upd.hot { background: #1f7a3d; border-color: #2a9a50; color: #fff; font-weight: 600; }
   button.upd.hot:hover { background: #23904a; }
   button.upd.err { color: #f0a35b; }
+  button.icon { padding: 0 8px; }
+  button.coffee { background: #ffdd00; color: #1b1d22; border-color: #e6c700; font-weight: 600; }
   button.coffee:hover { background: #ffe74d; }
 </style>
 </head>
 <body>
   <span class="brand">Pokeidle Grid</span>
-  <button id="grid" title="Ctrl+G">Grade <span class="key">Ctrl+G</span></button>
+  <div class="seg">
+    <button id="grid" title="Grade 2×2 (Ctrl+G)">▦ Grade</button>
+    <button id="columns" title="Todas lado a lado em colunas (Ctrl+L)">▥ Colunas</button>
+  </div>
   <div id="accs" style="display:flex;gap:6px"></div>
   <span class="sp"></span>
-  <span id="ext" class="ext"></span>
+  <button id="metrics" class="chip" title="Quanto o app inteiro usa do processador (100% = o PC todo) e da memória. Clique para abrir o relatório flutuante com o detalhe por conta.">CPU – · RAM –</button>
   <select id="fps" title="O jogo continua rodando igual, só desenha menos. Economia: 30 FPS e pausa brilhos/estrelas nas contas sem foco. Máx. economia: 15 FPS na conta em foco, 5 nas outras, sem brilhos.">
-    <option value="normal">⚡ Normal · 60 FPS</option>
-    <option value="economia">🍃 Economia · 30 FPS</option>
-    <option value="maxima">🔋 Máx. economia · 15 / 5 FPS</option>
+    <option value="normal">⚡ Normal</option>
+    <option value="economia">🍃 Economia</option>
+    <option value="maxima">🔋 Máx. economia</option>
   </select>
   <button id="upd" class="upd"></button>
-  <button id="reloadAll" title="Recarrega todas as contas ligadas">Recarregar todas</button>
+  <button id="reloadAll" class="icon" title="Recarregar todas as contas ligadas">↻</button>
+  <button id="report" class="icon" title="Relatório flutuante por cima das outras janelas">📊</button>
+  <button id="settings" class="icon" title="Configurações (Ctrl+,)">⚙</button>
   <button id="support" class="coffee" title="Abre o Buy Me a Coffee no seu navegador. Opcional: o app é e continua gratuito.">☕ Ajude o desenvolvedor</button>
 <script>
   let state = null;
   const $ = (id) => document.getElementById(id);
   $('grid').onclick = () => grid.layout('grid');
+  $('columns').onclick = () => grid.layout('columns');
   $('reloadAll').onclick = () => grid.reload('all');
   $('support').onclick = () => grid.support();
   $('upd').onclick = () => grid.update();
+  $('report').onclick = () => grid.toggleReport();
+  $('metrics').onclick = () => grid.toggleReport();
+  $('settings').onclick = () => grid.openSettings();
   $('fps').onchange = (e) => grid.fpsMode(e.target.value);
   $('fps').onkeydown = (e) => e.stopPropagation();
+
+  const STATUS = {
+    ok: 'Jogando', loading: 'Carregando', login: 'Na tela de login', crashed: 'Parou (recarregando)',
+    unresponsive: 'Travada', error: 'Erro ao carregar', off: 'Desligada',
+  };
 
   function renderUpdate(u) {
     const b = $('upd');
@@ -71,9 +92,9 @@
     const v = 'v' + u.current;
     const map = {
       unsupported: [v, 'Atualização automática só no AppImage (rodando do código-fonte).', ''],
-      idle: [v + ' · Verificar atualizações', 'Procura versão nova nas Releases do GitHub.', ''],
+      idle: [v, 'Clique para procurar versão nova nas Releases do GitHub.', ''],
       checking: ['Verificando…', 'Procurando versão nova no GitHub.', ''],
-      latest: [v + ' · Atualizado ✓', 'Você está na versão mais nova. Clique para verificar de novo.', ''],
+      latest: [v + ' ✓', 'Você está na versão mais nova. Clique para verificar de novo.', ''],
       available: ['⬆ Atualizar para v' + u.version, 'Versão nova disponível. Clique para baixar (o hash do arquivo é conferido).', 'hot'],
       downloading: ['Baixando… ' + u.percent + '%', 'Baixando a versão nova das Releases do GitHub.', 'hot'],
       ready: ['↻ Reiniciar e atualizar', 'v' + u.version + ' baixada. Clique para reiniciar o app já atualizado.', 'hot'],
@@ -86,9 +107,17 @@
     b.className = 'upd ' + cls;
   }
 
+  const fmtRam = (mb) => (mb >= 1024 ? (mb / 1024).toFixed(1).replace('.', ',') + ' GB' : mb + ' MB');
+  function renderMetrics(m) {
+    if (!m) return;
+    $('metrics').textContent = `CPU ${m.total.cpu}% · RAM ${fmtRam(m.total.ram)}`;
+  }
+
   function render() {
     const s = state;
     $('grid').classList.toggle('on', s.layout === 'grid');
+    $('columns').classList.toggle('on', s.layout === 'columns');
+    $('report').classList.toggle('on', s.reportOpen);
     const box = $('accs');
     box.innerHTML = '';
     s.accounts.forEach((a, i) => {
@@ -96,11 +125,10 @@
       wrap.className = 'acc' + (a.enabled ? '' : ' off');
       const b = document.createElement('button');
       b.className = 'name' + (s.layout === 'focus' && s.focus === i ? ' on' : '');
-      b.title = 'Clique: focar esta conta · Duplo clique: renomear';
-      b.innerHTML = '';
-      b.append(document.createTextNode(a.name));
+      b.title = `${STATUS[a.status] || ''} · Clique: focar (Ctrl+${i + 1}) · Duplo clique: renomear`;
+      const d = document.createElement('span'); d.className = 'dot ' + a.status;
       const k = document.createElement('span'); k.className = 'key'; k.textContent = 'Ctrl+' + (i + 1);
-      b.append(k);
+      b.append(d, document.createTextNode(a.name), k);
       let t;
       b.onclick = () => { clearTimeout(t); t = setTimeout(() => a.enabled && grid.layout('focus', i), 220); };
       b.ondblclick = () => {
@@ -109,7 +137,7 @@
         inp.value = a.name;
         b.replaceWith(inp); inp.focus(); inp.select();
         const done = (ok) => { if (ok) grid.rename(i, inp.value); else render(); };
-        inp.onkeydown = (e) => { if (e.key === 'Enter') done(true); if (e.key === 'Escape') done(false); };
+        inp.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') done(true); if (e.key === 'Escape') done(false); };
         inp.onblur = () => done(true);
       };
       const p = document.createElement('button');
@@ -120,15 +148,12 @@
       wrap.append(b, p);
       box.append(wrap);
     });
-    const ext = $('ext');
-    const ok = s.extensions.filter((e) => e.ok);
-    const bad = s.extensions.filter((e) => !e.ok);
-    ext.className = 'ext' + (bad.length ? ' bad' : '');
-    ext.textContent = ok.map((e) => `✓ ${e.name} ${e.version}`).join('  ')
-      + (bad.length ? '  ⚠ ' + bad.map((e) => `${e.name} não encontrada`).join(', ') : '');
-    ext.title = bad.length ? 'Instale a extensão no Chrome e reabra o Pokeidle Grid: ela é copiada automaticamente.' : '';
+    renderUpdate(s.update);
+    renderMetrics(s.metrics);
+    $('fps').value = s.fpsMode;
   }
-  grid.onState((s) => { state = s; render(); renderUpdate(s.update); $('fps').value = s.fpsMode; });
+  grid.onState((s) => { state = s; render(); });
+  grid.onMetrics(renderMetrics);
 </script>
 </body>
 </html>
