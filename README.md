@@ -66,7 +66,7 @@ Este projeto existe para ser fácil de conferir. Sem letra miúda:
 - Abre links para fora do jogo no seu navegador padrão.
 - Procura atualizações só nas Releases deste repositório no GitHub (usando o [electron-updater](https://www.electron.build/auto-update)). Baixa e instala apenas quando você clica, e confere o hash SHA-512 do arquivo antes de instalar. O código está em [`src/updater.js`](src/updater.js).
 - No modo economia, limita o `requestAnimationFrame` da página e pausa animações CSS decorativas em loop. Não lê nem altera mais nada do jogo.
-- Remove a palavra `Electron` do user agent, para o site tratar o app como um Chrome comum.
+- Não disfarça o navegador: o user agent é o padrão do Electron, o mesmo em todas as partes da página.
 
 **O que o app não faz**
 - Não joga por você: nada de cliques automáticos, bots ou macros.
