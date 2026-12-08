@@ -153,13 +153,6 @@ function setActive(i) {
   applyFps();
 }
 
-function chromeLikeUA() {
-  return session.defaultSession.getUserAgent()
-    .replace(/\sElectron\/\S+/, '')
-    .replace(new RegExp(`\\s${app.getName().replace(/\s/g, '.?')}\\/\\S+`, 'i'), '')
-    .replace(/\spokeidle-grid\/\S+/i, '');
-}
-
 function layout() {
   if (!win) return;
   const { width, height } = win.getContentBounds();
@@ -230,9 +223,10 @@ function handleShortcut(event, input, idx) {
   event.preventDefault();
 }
 
-async function createAccountView(i, exts, ua) {
+async function createAccountView(i, exts) {
   const ses = session.fromPartition(`persist:conta${i + 1}`);
-  ses.setUserAgent(ua);
+  // O user agent fica o padrão do Electron, igual em página, iframes e workers.
+  // Trocar só em parte deixa a identidade inconsistente e faz o Cloudflare recusar a verificação.
   const loaded = await loadExtensionsInto(ses, exts);
 
   const v = new WebContentsView({
@@ -299,9 +293,8 @@ async function createWindow() {
   toolbar.webContents.on('did-finish-load', sendState);
 
   const exts = prepareExtensions();
-  const ua = chromeLikeUA();
   let loaded = [];
-  for (let i = 0; i < N; i++) loaded = await createAccountView(i, exts, ua);
+  for (let i = 0; i < N; i++) loaded = await createAccountView(i, exts);
   extStatus = exts.map((e) => ({ name: e.name, version: e.version, ok: loaded.includes(e.name) }));
 
   updater = createUpdater(sendState);
