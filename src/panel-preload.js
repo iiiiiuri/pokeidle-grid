@@ -13,4 +13,9 @@ contextBridge.exposeInMainWorld('grid', {
   setRemote: (patch) => ipcRenderer.invoke('remote:set', patch),
   showMain: (idx) => ipcRenderer.send('show-main', idx),
   reload: (idx) => ipcRenderer.send('reload', idx),
+  onGoto: (fn) => ipcRenderer.on('goto', (_e, s) => fn(s)),
+  setFps: (mode) => ipcRenderer.invoke('fps:set', mode),
+  openLink: (key) => ipcRenderer.send('open-link', key),
+  toggle: (idx) => ipcRenderer.send('toggle', idx),
+  move: (idx, dir) => ipcRenderer.send('move', idx, dir),
 });

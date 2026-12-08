@@ -17,7 +17,12 @@ const TOOLBAR_H = 40;
 const GAP = 2;
 // O jogo permite no máximo 4 contas por jogador. Passar disso pode dar banimento permanente.
 const N = 4;
-const LAYOUTS = ['grid', 'columns', 'focus'];
+const LAYOUTS = ['grid', 'columns', 'rows', 'spotlight', 'focus'];
+const HEADER_H = 28;
+// Cores das contas (para reconhecer cada uma de relance).
+const ACCOUNT_COLORS = ['#4f6ef7', '#ffcb3d', '#3ecf6e', '#e8569b', '#a78bfa', '#22c3d6', '#f0883e', '#f05252'];
+const ACCENTS = ['#4f6ef7', '#8b5cf6', '#10b981', '#f59e0b', '#ef4444', '#ec4899', '#06b6d4'];
+const ZOOMS = [0.5, 0.6, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5];
 
 // Modos de economia, para a conta ativa (com o foco) e para as outras visíveis.
 // fps: limite de quadros por segundo (0 = sem limite). pauseLoops: pausa animações decorativas em loop.
@@ -30,6 +35,7 @@ const FPS_MODES = {
 const LITE = { fps: 1, pauseLoops: true };
 
 const SUPPORT_URL = require('../package.json').funding.url;
+const REPO_URL = 'https://github.com/iiiiiuri/pokeidle-grid';
 
 // ---------- Configuração ----------
 
@@ -39,9 +45,13 @@ function defaults() {
   return {
     accounts: Array.from({ length: N }, (_, i) => ({
       name: `Pokeidle${i + 1}`, enabled: true, url: GAME_URL, extensions: [extensions.HUNT_ID],
+      color: ACCOUNT_COLORS[i], zoom: 1,
     })),
+    order: Array.from({ length: N }, (_, i) => i),
     layout: 'grid',
+    lastLayout: 'grid',
     focus: 0,
+    ui: { accent: ACCENTS[0], compactToolbar: false, tileHeader: true, gap: 4, showShortcuts: true },
     fpsMode: 'economia',
     lite: true,
     bounds: { width: 1600, height: 960 },
@@ -63,8 +73,14 @@ function loadConfig() {
     notify: { ...def.notify, ...c.notify },
     report: { ...def.report, ...c.report },
     remote: { ...def.remote, ...c.remote },
+    ui: { ...def.ui, ...c.ui },
+    order: validOrder(c.order) ? c.order : def.order,
     accounts: def.accounts.map((a, i) => ({ ...a, ...(c.accounts || [])[i] })),
   };
+}
+
+function validOrder(o) {
+  return Array.isArray(o) && o.length === N && [...o].sort().every((v, i) => v === i);
 }
 
 let config;
@@ -83,6 +99,7 @@ const originOf = (u) => { try { return new URL(u).origin; } catch { return null;
 let win, toolbar, settingsWin = null, reportWin = null;
 let quitting = false;
 const views = [];
+const headers = []; // cabeçalho em cima de cada conta (nome, status, botões)
 const loadedExt = Array.from({ length: N }, () => new Map()); // id da biblioteca -> id no Electron
 const runtime = Array.from({ length: N }, () => ({ status: 'off', lastReload: Date.now(), since: Date.now() }));
 let updater = null;
@@ -124,7 +141,8 @@ function remoteAction(name, arg) {
   }
 }
 
-const enabledIdx = () => config.accounts.map((a, i) => i).filter((i) => config.accounts[i].enabled);
+// Contas ligadas, na ordem escolhida pelo usuário.
+const enabledIdx = () => config.order.filter((i) => config.accounts[i].enabled);
 
 function isVisible(i) {
   if (!config.accounts[i].enabled || !win?.isVisible() || win.isMinimized()) return false;
@@ -152,39 +170,98 @@ function setActive(i) {
   applyFps();
 }
 
+// Zoom da conta: dir +1/-1 anda na escala, 0 volta a 100%.
+function zoomAccount(i, dir) {
+  const a = config.accounts[i];
+  if (!a) return;
+  const cur = ZOOMS.reduce((best, z) => (Math.abs(z - a.zoom) < Math.abs(best - a.zoom) ? z : best), 1);
+  const k = ZOOMS.indexOf(cur);
+  a.zoom = dir === 0 ? 1 : ZOOMS[Math.max(0, Math.min(ZOOMS.length - 1, k + dir))];
+  views[i]?.webContents.setZoomFactor(a.zoom);
+  saveConfig();
+  sendState();
+}
+
+function moveAccount(i, dir) {
+  const k = config.order.indexOf(i);
+  const j = k + dir;
+  if (k < 0 || j < 0 || j >= N) return;
+  [config.order[k], config.order[j]] = [config.order[j], config.order[k]];
+  saveConfig();
+  layout();
+  sendState();
+}
+
 // ---------- Layout ----------
+
+// Retângulos de cada conta para o layout atual.
+function tileRects(active, x0, y0, W, H, gap) {
+  const n = active.length;
+  const rects = {};
+  const put = (idx, x, y, w, h) => { rects[idx] = { x: Math.round(x), y: Math.round(y), width: Math.round(w), height: Math.round(h) }; };
+  if (!n) return rects;
+  let mode = config.layout;
+  if (mode === 'focus' && !active.includes(config.focus)) mode = config.lastLayout === 'focus' ? 'grid' : config.lastLayout;
+  if (mode === 'focus') { put(config.focus, x0, y0, W, H); return rects; }
+  if (mode === 'spotlight' && n > 1) {
+    const main = active.includes(config.focus) ? config.focus : active[0];
+    const rest = active.filter((i) => i !== main);
+    const sideW = Math.max(260, Math.round(W * 0.28));
+    const mainW = W - sideW - gap;
+    put(main, x0, y0, mainW, H);
+    const h = (H - gap * (rest.length - 1)) / rest.length;
+    rest.forEach((idx, k) => put(idx, x0 + mainW + gap, y0 + k * (h + gap), sideW, h));
+    return rects;
+  }
+  let cols, rows;
+  if (mode === 'columns') { cols = n; rows = 1; }
+  else if (mode === 'rows') { cols = 1; rows = n; }
+  else { cols = n === 1 ? 1 : 2; rows = Math.ceil(n / cols); }
+  const w = (W - gap * (cols - 1)) / cols;
+  const h = (H - gap * (rows - 1)) / rows;
+  active.forEach((idx, k) => {
+    const c = k % cols, r = Math.floor(k / cols);
+    // Na grade com 3 contas, a última ocupa a linha inteira.
+    const span = mode === 'grid' && n === 3 && k === 2 ? 2 : 1;
+    put(idx, x0 + c * (w + gap), y0 + r * (h + gap), w * span + gap * (span - 1), h);
+  });
+  return rects;
+}
 
 function layout() {
   if (!win) return;
   const { width, height } = win.getContentBounds();
   toolbar.setBounds({ x: 0, y: 0, width, height: TOOLBAR_H });
-  const H = height - TOOLBAR_H;
-  const active = enabledIdx();
-
-  views.forEach((v) => v && v.setVisible(false));
-  if (active.length) {
-    if (config.layout === 'focus' && active.includes(config.focus)) {
-      const v = views[config.focus];
-      v.setVisible(true);
-      v.setBounds({ x: 0, y: TOOLBAR_H, width, height: H });
-    } else {
-      // Grade: 1 = cheia, 2 = lado a lado, 3-4 = 2x2. Colunas: todas lado a lado.
-      const cols = config.layout === 'columns' ? active.length : (active.length === 1 ? 1 : 2);
-      const rows = Math.ceil(active.length / cols);
-      const w = Math.floor((width - GAP * (cols - 1)) / cols);
-      const h = Math.floor((H - GAP * (rows - 1)) / rows);
-      active.forEach((idx, k) => {
-        const c = k % cols, r = Math.floor(k / cols);
-        views[idx].setVisible(true);
-        views[idx].setBounds({ x: c * (w + GAP), y: TOOLBAR_H + r * (h + GAP), width: w, height: h });
-      });
+  const gap = Number(config.ui.gap) || 0;
+  const rects = tileRects(enabledIdx(), 0, TOOLBAR_H + gap, width, height - TOOLBAR_H - gap, gap);
+  const hh = config.ui.tileHeader ? HEADER_H : 0;
+  for (let i = 0; i < N; i++) {
+    const r = rects[i];
+    const v = views[i], hd = headers[i];
+    if (!v) continue;
+    if (!r) { v.setVisible(false); hd?.setVisible(false); continue; }
+    v.setVisible(true);
+    v.setBounds({ x: r.x, y: r.y + hh, width: r.width, height: Math.max(0, r.height - hh) });
+    if (hd) {
+      hd.setVisible(!!hh);
+      if (hh) hd.setBounds({ x: r.x, y: r.y, width: r.width, height: hh });
     }
   }
   applyFps();
+  updateTitle();
+}
+
+function updateTitle() {
+  if (!win) return;
+  const on = enabledIdx();
+  const playing = on.filter((i) => runtime[i].status === 'ok').length;
+  win.setTitle(on.length ? `Pokeidle Grid · ${playing}/${on.length} jogando` : 'Pokeidle Grid');
 }
 
 function setLayout(mode, idx) {
+  if (mode === 'unfocus') mode = config.lastLayout && config.lastLayout !== 'focus' ? config.lastLayout : 'grid';
   if (!LAYOUTS.includes(mode)) return;
+  if (mode === 'focus' && config.layout !== 'focus') config.lastLayout = config.layout;
   config.layout = mode;
   if (typeof idx === 'number') config.focus = idx;
   if (mode === 'focus') setActive(config.focus);
@@ -200,7 +277,10 @@ function publicState() {
   return {
     accounts: config.accounts.map((a, i) => ({ ...a, status: runtime[i].status })),
     layout: config.layout,
+    lastLayout: config.lastLayout,
     focus: config.focus,
+    order: config.order,
+    ui: config.ui,
     fpsMode: config.fpsMode,
     lite: config.lite,
     update: updater ? updater.state() : null,
@@ -212,9 +292,10 @@ function publicState() {
 
 function sendState() {
   const s = publicState();
-  for (const w of [toolbar?.webContents, reportWin?.webContents, settingsWin?.webContents]) {
+  for (const w of [toolbar?.webContents, reportWin?.webContents, settingsWin?.webContents, ...headers.map((h) => h?.webContents)]) {
     if (w && !w.isDestroyed()) w.send('state', s);
   }
+  updateTitle();
 }
 
 // ---------- Atalhos ----------
@@ -223,10 +304,15 @@ function handleShortcut(event, input, idx) {
   if (input.type !== 'keyDown') return;
   const ctrl = input.control || input.meta;
   const k = input.key.toLowerCase();
-  if (ctrl && /^[1-4]$/.test(input.key)) setLayout('focus', Number(input.key) - 1);
+  if (ctrl && /^[1-4]$/.test(input.key)) setLayout('focus', config.order[Number(input.key) - 1]); // Ctrl+N = N-ésima na tela
   else if (ctrl && k === 'g') setLayout('grid');
   else if (ctrl && k === 'l') setLayout('columns');
+  else if (ctrl && k === 'k') setLayout('spotlight', typeof idx === 'number' ? idx : config.focus);
   else if (ctrl && k === ',') openSettings();
+  else if (input.key === 'Escape' && config.layout === 'focus') setLayout('unfocus');
+  else if (ctrl && (k === '=' || k === '+') && typeof idx === 'number') zoomAccount(idx, +1);
+  else if (ctrl && k === '-' && typeof idx === 'number') zoomAccount(idx, -1);
+  else if (ctrl && k === '0' && typeof idx === 'number') zoomAccount(idx, 0);
   else if (input.key === 'F5' && typeof idx === 'number') reloadAccount(idx);
   else if (ctrl && input.shift && k === 'i' && typeof idx === 'number') views[idx].webContents.toggleDevTools();
   else return;
@@ -281,6 +367,40 @@ async function syncExtensions(i) {
   return changed;
 }
 
+// Menu da conta (botão direito na conta ou ⋯ no cabeçalho).
+function accountMenu(i, _parent, p) {
+  const wc = views[i]?.webContents;
+  if (!wc) return;
+  const a = config.accounts[i];
+  const focused = config.layout === 'focus' && config.focus === i;
+  const items = [
+    { label: a.name, enabled: false },
+    { type: 'separator' },
+    { label: 'Recarregar', accelerator: 'F5', click: () => reloadAccount(i) },
+    { label: 'Voltar ao jogo', click: () => wc.loadURL(a.url) },
+    { label: focused ? 'Sair do foco' : 'Focar esta conta', accelerator: focused ? 'Esc' : `CmdOrCtrl+${i + 1}`,
+      click: () => (focused ? setLayout('unfocus') : setLayout('focus', i)) },
+    { label: 'Destacar esta conta', accelerator: 'CmdOrCtrl+K', click: () => setLayout('spotlight', i) },
+    { type: 'separator' },
+    { label: 'Zoom', submenu: [
+      ...ZOOMS.map((z) => ({ label: `${Math.round(z * 100)}%`, type: 'radio', checked: Math.abs((a.zoom || 1) - z) < 0.001,
+        click: () => { a.zoom = z; wc.setZoomFactor(z); saveConfig(); sendState(); } })),
+    ] },
+    { label: 'Mover para a esquerda', enabled: config.order.indexOf(i) > 0, click: () => moveAccount(i, -1) },
+    { label: 'Mover para a direita', enabled: config.order.indexOf(i) < N - 1, click: () => moveAccount(i, +1) },
+    { type: 'separator' },
+    ...(p ? [
+      { label: 'Copiar', role: 'copy', enabled: p.editFlags.canCopy },
+      { label: 'Colar', role: 'paste', enabled: p.editFlags.canPaste },
+      { type: 'separator' },
+    ] : []),
+    { label: a.enabled ? 'Desligar conta' : 'Ligar conta', click: () => toggleAccount(i) },
+    { label: 'Configurações da conta…', click: () => openSettings(`conta-${i}`) },
+    { label: 'Ferramentas de desenvolvedor', click: () => wc.toggleDevTools() },
+  ];
+  Menu.buildFromTemplate(items).popup();
+}
+
 function createAccountView(i) {
   // O user agent fica o padrão do Electron, igual em página, iframes e workers.
   // Trocar só em parte deixa a identidade inconsistente e faz o Cloudflare recusar a verificação.
@@ -305,7 +425,10 @@ function createAccountView(i) {
     return { action: 'deny' };
   });
   wc.on('did-start-loading', () => config.accounts[i].enabled && setStatus(i, 'loading'));
-  wc.on('dom-ready', () => config.accounts[i].enabled && setTimeout(() => checkAccount(i), 1500));
+  wc.on('dom-ready', () => {
+    wc.setZoomFactor(config.accounts[i].zoom || 1);
+    if (config.accounts[i].enabled) setTimeout(() => checkAccount(i), 1500);
+  });
   wc.on('did-stop-loading', () => config.accounts[i].enabled && checkAccount(i));
   wc.on('did-fail-load', (_e, code, _d, _u, isMain) => { if (isMain && code !== -3 && config.accounts[i].enabled) setStatus(i, 'error'); });
   wc.on('render-process-gone', (_e, d) => {
@@ -315,24 +438,19 @@ function createAccountView(i) {
   });
   wc.on('unresponsive', () => setStatus(i, 'unresponsive'));
   wc.on('responsive', () => checkAccount(i));
-  wc.on('context-menu', (_e, p) => {
-    Menu.buildFromTemplate([
-      { label: config.accounts[i].name, enabled: false },
-      { type: 'separator' },
-      { label: 'Recarregar (F5)', click: () => reloadAccount(i) },
-      { label: 'Voltar ao jogo', click: () => wc.loadURL(config.accounts[i].url) },
-      { label: config.layout === 'focus' ? 'Voltar à grade (Ctrl+G)' : `Focar esta conta (Ctrl+${i + 1})`,
-        click: () => (config.layout === 'focus' ? setLayout('grid') : setLayout('focus', i)) },
-      { type: 'separator' },
-      { label: 'Copiar', role: 'copy', enabled: p.editFlags.canCopy },
-      { label: 'Colar', role: 'paste', enabled: p.editFlags.canPaste },
-      { type: 'separator' },
-      { label: 'Configurações da conta…', click: () => openSettings() },
-      { label: 'Ferramentas de desenvolvedor', click: () => wc.toggleDevTools() },
-    ]).popup();
-  });
+  wc.on('context-menu', (_e, p) => accountMenu(i, null, p));
   win.contentView.addChildView(v);
   views[i] = v;
+
+  const hd = new WebContentsView({
+    webPreferences: { preload: path.join(__dirname, 'toolbar-preload.js'), contextIsolation: true, sandbox: true },
+  });
+  hd.setBackgroundColor('#17191e');
+  hd.webContents.on('before-input-event', (e, input) => handleShortcut(e, input, i));
+  hd.webContents.loadFile(path.join(__dirname, 'header.html'), { query: { i: String(i) } });
+  hd.webContents.on('did-finish-load', sendState);
+  win.contentView.addChildView(hd);
+  headers[i] = hd;
 }
 
 // Conta logada? Olha se a página está mostrando um campo de senha (tela de login).
@@ -362,7 +480,8 @@ function startAccount(i) {
 function tickMonitor() {
   lastMetrics = monitor.sample(config.accounts.map((a, i) => ({ name: a.name, wc: views[i]?.webContents })));
   const s = { metrics: lastMetrics };
-  for (const w of [toolbar?.webContents, reportWin?.webContents]) if (w && !w.isDestroyed()) w.send('metrics', s.metrics);
+  const targets = [toolbar?.webContents, reportWin?.webContents, settingsWin?.webContents, ...headers.map((h) => h?.webContents)];
+  for (const w of targets) if (w && !w.isDestroyed()) w.send('metrics', s.metrics);
 }
 
 function tickAutoReload() {
@@ -377,15 +496,17 @@ function tickAutoReload() {
 
 // ---------- Janelas auxiliares ----------
 
-function openSettings() {
-  if (settingsWin) { settingsWin.show(); settingsWin.focus(); return; }
+function openSettings(section) {
+  const go = () => section && settingsWin.webContents.send('goto', String(section));
+  if (settingsWin) { settingsWin.show(); settingsWin.focus(); go(); return; }
   settingsWin = new BrowserWindow({
-    width: 720, height: 760, title: 'Configurações · Pokeidle Grid', backgroundColor: '#1b1d22',
-    autoHideMenuBar: true,
+    width: 920, height: 720, minWidth: 720, minHeight: 480,
+    title: 'Configurações · Pokeidle Grid', backgroundColor: '#17191e',
+    autoHideMenuBar: true, icon: path.join(__dirname, 'icon.png'),
     webPreferences: { preload: path.join(__dirname, 'panel-preload.js'), contextIsolation: true, sandbox: true },
   });
   settingsWin.loadFile(path.join(__dirname, 'settings.html'));
-  settingsWin.webContents.on('did-finish-load', sendState);
+  settingsWin.webContents.on('did-finish-load', () => { sendState(); go(); });
   settingsWin.on('closed', () => { settingsWin = null; });
 }
 
@@ -396,7 +517,7 @@ function openReport() {
   reportWin = new BrowserWindow({
     width: b?.width || 340, height: b?.height || 300,
     x: b?.x ?? wa.x + wa.width - 360, y: b?.y ?? wa.y + 20,
-    title: 'Relatório · Pokeidle Grid', backgroundColor: '#1b1d22', alwaysOnTop: true,
+    title: 'Relatório · Pokeidle Grid', backgroundColor: '#17191e', alwaysOnTop: true, icon: path.join(__dirname, 'icon.png'),
     autoHideMenuBar: true, minimizable: false, maximizable: false, skipTaskbar: true,
     webPreferences: { preload: path.join(__dirname, 'panel-preload.js'), contextIsolation: true, sandbox: true },
   });
@@ -439,6 +560,7 @@ function applySystem() {
 async function createWindow() {
   config = loadConfig();
   extensions.migrate();
+  system.installDesktopIntegration(path.join(__dirname, 'icon.png'), path.join(__dirname, 'ui', 'logo.svg'));
   win = new BaseWindow({
     width: config.bounds.width,
     height: config.bounds.height,
@@ -532,6 +654,32 @@ async function selfTest(dir) {
   await new Promise((r) => setTimeout(r, 3000));
   fs.writeFileSync(path.join(dir, 'report.png'), (await reportWin.webContents.capturePage()).toPNG());
   fs.writeFileSync(path.join(dir, 'settings.png'), (await settingsWin.webContents.capturePage()).toPNG());
+  // Print da janela inteira em cada layout: junta as views num canvas da janela de configurações.
+  const before = { layout: config.layout, lastLayout: config.lastLayout, focus: config.focus };
+  for (const mode of LAYOUTS) {
+    setLayout(mode, enabledIdx()[0]);
+    await new Promise((r) => setTimeout(r, 1500));
+    const parts = [];
+    for (const v of [toolbar, ...headers, ...views]) {
+      if (!v || v.webContents.isDestroyed() || v.getVisible?.() === false) continue;
+      const b = v.getBounds();
+      if (!b.width || !b.height) continue;
+      parts.push({ b, url: (await v.webContents.capturePage()).toDataURL() });
+    }
+    const [w, h] = win.getContentSize();
+    const png = await settingsWin.webContents.executeJavaScript(`(async () => {
+      const c = document.createElement('canvas'); c.width = ${w}; c.height = ${h};
+      const g = c.getContext('2d'); g.fillStyle = '#121317'; g.fillRect(0, 0, c.width, c.height);
+      for (const p of ${JSON.stringify(parts)}) {
+        const im = new Image(); im.src = p.url; await im.decode();
+        g.drawImage(im, p.b.x, p.b.y, p.b.width, p.b.height);
+      }
+      return c.toDataURL('image/png');
+    })()`);
+    fs.writeFileSync(path.join(dir, `janela-${mode}.png`), Buffer.from(png.split(',')[1], 'base64'));
+  }
+  Object.assign(config, before);
+  saveConfig();
   console.log('SELFTEST', JSON.stringify({ ext: extensions.list().map(({ dir: _d, ...e }) => e), metrics: lastMetrics, res }, null, 1));
   quitting = true;
   app.quit();
@@ -565,16 +713,30 @@ ipcMain.on('fps-get', (e) => {
   const i = views.findIndex((v) => v && v.webContents === e.sender);
   e.returnValue = i >= 0 ? fpsFor(i) : FPS_MODES.normal.active;
 });
-ipcMain.on('fps-mode', (_e, mode) => {
-  if (!FPS_MODES[mode]) return;
+function setFpsMode(mode) {
+  if (!FPS_MODES[mode]) return false;
   config.fpsMode = mode;
   saveConfig();
   applyFps();
   sendState();
-});
+  return true;
+}
+ipcMain.on('fps-mode', (_e, mode) => setFpsMode(mode));
+ipcMain.handle('fps:set', (_e, mode) => ({ ok: setFpsMode(mode) }));
+// Só abre endereços conhecidos: a página não escolhe a URL.
+const LINKS = {
+  repo: REPO_URL,
+  transparency: REPO_URL + '#transparência',
+  releases: REPO_URL + '/releases',
+  support: SUPPORT_URL,
+};
+ipcMain.on('open-link', (_e, key) => { if (LINKS[key]) shell.openExternal(LINKS[key]); });
 ipcMain.on('update', () => updater?.action());
 ipcMain.on('support', () => shell.openExternal(SUPPORT_URL));
-ipcMain.on('open-settings', () => openSettings());
+ipcMain.on('open-settings', (_e, section) => openSettings(section));
+ipcMain.on('zoom', (_e, idx, dir) => zoomAccount(idx, dir));
+ipcMain.on('move', (_e, idx, dir) => moveAccount(idx, dir));
+ipcMain.on('account-menu', (e, idx) => accountMenu(idx, BrowserWindow.fromWebContents(e.sender)));
 ipcMain.on('toggle-report', () => toggleReport());
 ipcMain.on('show-main', (_e, idx) => { showMain(); if (typeof idx === 'number') setLayout('focus', idx); });
 
@@ -584,13 +746,25 @@ ipcMain.handle('settings:get', () => ({
     ...config,
     system: { ...config.system, autostart: system.isAutostart() },
   },
-  defaults: { url: GAME_URL, huntId: extensions.HUNT_ID },
+  defaults: { url: GAME_URL, huntId: extensions.HUNT_ID, colors: ACCOUNT_COLORS, accents: ACCENTS, zooms: ZOOMS, version: app.getVersion() },
   state: publicState(),
 }));
 
 ipcMain.handle('settings:set', async (_e, patch) => {
   const out = { ok: true };
   if (patch.lite !== undefined) config.lite = !!patch.lite;
+  if (patch.ui) {
+    const u = patch.ui;
+    if (u.accent !== undefined && /^#[0-9a-f]{6}$/i.test(u.accent)) config.ui.accent = u.accent;
+    if (u.compactToolbar !== undefined) config.ui.compactToolbar = !!u.compactToolbar;
+    if (u.tileHeader !== undefined) config.ui.tileHeader = !!u.tileHeader;
+    if (u.showShortcuts !== undefined) config.ui.showShortcuts = !!u.showShortcuts;
+    if (u.gap !== undefined) config.ui.gap = Math.max(0, Math.min(16, Number(u.gap) || 0));
+  }
+  if (patch.layout !== undefined && LAYOUTS.includes(patch.layout)) {
+    if (patch.layout === 'focus' && config.layout !== 'focus') config.lastLayout = config.layout;
+    config.layout = patch.layout;
+  }
   if (patch.system) {
     const s = patch.system;
     if (s.closeToTray !== undefined) config.system.closeToTray = !!s.closeToTray;
@@ -609,10 +783,15 @@ ipcMain.handle('settings:set', async (_e, patch) => {
     }
   }
   if (patch.account) {
-    const { idx, name, url, extensions: exts } = patch.account;
+    const { idx, name, url, extensions: exts, color, zoom } = patch.account;
     const a = config.accounts[idx];
     if (!a) return { ok: false, error: 'Conta inválida' };
     let reload = false;
+    if (color !== undefined && /^#[0-9a-f]{6}$/i.test(color)) a.color = color;
+    if (zoom !== undefined && ZOOMS.includes(Number(zoom))) {
+      a.zoom = Number(zoom);
+      views[idx]?.webContents.setZoomFactor(a.zoom);
+    }
     if (name !== undefined && String(name).trim()) a.name = String(name).trim().slice(0, 30);
     if (url !== undefined) {
       const u = safeUrl(url);

@@ -31,19 +31,28 @@ Para usar o **/hunt**, instale a [/hunt for PokeIdle](https://chromewebstore.goo
 |---|---|
 | Grade com todas as contas | `Ctrl+G` |
 | Todas lado a lado em colunas | `Ctrl+L` |
-| Focar uma conta (tela cheia no app) | `Ctrl+1` … `Ctrl+4` ou clique no nome |
+| Destaque: a conta atual grande e as outras ao lado | `Ctrl+K` |
+| Focar uma conta (tela cheia no app) | `Ctrl+1` … `Ctrl+4` (pela posição na tela), clique no nome ou ⛶ no cabeçalho |
+| Sair do foco | `Esc` |
+| Zoom da conta | `Ctrl` `+` / `Ctrl` `-` / `Ctrl+0`, ou − 100% + no cabeçalho |
 | Renomear conta | duplo clique no nome |
+| Mais opções da conta (zoom, mover, cor, devtools) | botão direito no nome ou ⋯ no cabeçalho |
 | Ligar/desligar conta (login continua salvo) | botão ⏻ |
-| Recarregar a conta | `F5` ou botão direito → Recarregar |
-| Atualizar o app | botão de versão na barra (fica verde quando tem versão nova) |
+| Recarregar a conta | `F5` ou ⟳ no cabeçalho |
+| Atualizar o app | ícone de versão na barra (fica verde quando tem versão nova) |
 | Economia de CPU/GPU | seletor ⚡/🍃/🔋 na barra |
 | Relatório flutuante (CPU/RAM por conta, status) | 📊 na barra, ou clique no CPU/RAM |
 | Configurações | ⚙ na barra ou `Ctrl+,` |
 
+Cada conta tem um **cabeçalho** com a cor dela, o status, CPU/RAM, zoom e botões de recarregar, focar e mais opções.
+
 As contas continuam rodando quando estão escondidas ou fora de foco.
 
 ### Configurações (⚙)
-- **Contas:** nome, endereço (qualquer jogo idle de navegador em `https://`) e quais extensões cada conta carrega.
+<p align="center"><img src="assets/configuracoes.png" alt="Configurações" width="620"></p>
+
+- **Contas:** nome, cor, zoom, endereço (qualquer jogo idle de navegador em `https://`), ordem na tela e quais extensões cada conta carrega.
+- **Layout e aparência:** grade, colunas, linhas ou destaque; espaço entre as contas; cabeçalho em cada conta; barra compacta (só ícones); números dos atalhos; cor de destaque.
 - **Extensões:** cole o link da Chrome Web Store para adicionar. O app procura primeiro no seu navegador e, se não achar, baixa da loja. Extensão que depende de recursos que o Electron não tem pode não funcionar.
 - **Modo leve:** conta fora da tela desenha 1 quadro por segundo, sem animações e sem som, e continua farmando.
 - **Sistema:** fechar a janela só esconde o app (fica na bandeja), impedir que o PC durma, abrir junto com o sistema e recarregar as contas de tempos em tempos (menos a que você está usando). Conta que para de vez volta sozinha em 5 s.

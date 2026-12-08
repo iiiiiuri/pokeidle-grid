@@ -1,3 +1,4 @@
+// Ponte da barra de cima e dos cabeçalhos das contas com o processo principal.
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('grid', {
@@ -7,9 +8,12 @@ contextBridge.exposeInMainWorld('grid', {
   reload: (idx) => ipcRenderer.send('reload', idx),
   rename: (idx, name) => ipcRenderer.send('rename', idx, name),
   toggle: (idx) => ipcRenderer.send('toggle', idx),
+  zoom: (idx, dir) => ipcRenderer.send('zoom', idx, dir),
+  move: (idx, dir) => ipcRenderer.send('move', idx, dir),
+  accountMenu: (idx) => ipcRenderer.send('account-menu', idx),
   support: () => ipcRenderer.send('support'),
   update: () => ipcRenderer.send('update'),
   fpsMode: (m) => ipcRenderer.send('fps-mode', m),
-  openSettings: () => ipcRenderer.send('open-settings'),
+  openSettings: (section) => ipcRenderer.send('open-settings', section),
   toggleReport: () => ipcRenderer.send('toggle-report'),
 });
