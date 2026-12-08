@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.1](https://github.com/iiiiiuri/pokeidle-grid/compare/v0.3.0...v0.3.1) (2026-12-08)
+
+
+### Correções
+
+* verificação do Cloudflare falhava por user agent inconsistente ([#11](https://github.com/iiiiiuri/pokeidle-grid/issues/11)) ([c165e2d](https://github.com/iiiiiuri/pokeidle-grid/commit/c165e2d9662a58d32b97673864f7c3875a42157d))
+
 ## [0.3.0](https://github.com/iiiiiuri/pokeidle-grid/compare/v0.2.0...v0.3.0) (2026-12-08)
 
 
