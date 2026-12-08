@@ -22,7 +22,7 @@
   "scripts": {
     "start": "electron .",
     "dist": "electron-builder --linux AppImage",
-    "check": "node --check src/main.js && node --check src/toolbar-preload.js"
+    "check": "node --check src/main.js && node --check src/toolbar-preload.js && node --check src/updater.js"
   },
   "devDependencies": {
     "electron": "^45.6.1",
@@ -40,6 +40,17 @@
       "category": "Game",
       "icon": "src/icon.png"
     },
-    "artifactName": "pokeidle-grid-${version}-${arch}.${ext}"
+    "artifactName": "pokeidle-grid-${version}-${arch}.${ext}",
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "iiiiiuri",
+        "repo": "pokeidle-grid",
+        "releaseType": "release"
+      }
+    ]
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
   }
 }

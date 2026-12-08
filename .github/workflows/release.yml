@@ -49,4 +49,4 @@ jobs:
       - name: Anexar à release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release upload "${{ needs.release-please.outputs.tag_name }}" dist/*.AppImage dist/SHA256SUMS.txt --clobber
+        run: gh release upload "${{ needs.release-please.outputs.tag_name }}" dist/*.AppImage dist/SHA256SUMS.txt dist/latest-linux.yml --clobber

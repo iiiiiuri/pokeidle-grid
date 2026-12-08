@@ -34,8 +34,12 @@ Para usar o **/hunt**, instale a [/hunt for PokeIdle](https://chromewebstore.goo
 | Renomear conta | duplo clique no nome |
 | Ligar/desligar conta (login continua salvo) | botão ⏻ |
 | Recarregar a conta | `F5` ou botão direito → Recarregar |
+| Atualizar o app | botão de versão na barra (fica verde quando tem versão nova) |
 
 As contas continuam rodando quando estão escondidas ou fora de foco.
+
+### Atualizações
+O app procura versão nova nas [Releases](https://github.com/iiiiiuri/pokeidle-grid/releases) ao abrir e a cada 6 horas. Quando acha, o botão de versão fica verde: **⬆ Atualizar para vX** baixa, e **↻ Reiniciar e atualizar** troca o AppImage pela versão nova. Nada é baixado ou instalado sem o seu clique. (Funciona no AppImage; rodando do código, use `git pull`.)
 
 > Não abra a mesma conta em dois lugares (no app e no navegador, ou em dois espaços): o jogo derruba a sessão mais antiga.
 > O limite citado pela comunidade é de **4 contas por jogador**; confira as regras atuais do jogo.
@@ -48,12 +52,13 @@ Este projeto existe para ser fácil de conferir. Sem letra miúda:
 - Abre `https://pokeidle.io/app` em até 4 áreas, cada uma com sua própria sessão do Chromium (cookies e login separados), guardadas em `~/.config/Pokeidle Grid/`.
 - Copia a extensão /hunt **do seu próprio navegador** para `~/.config/Pokeidle Grid/extensions/` e carrega em cada conta. A extensão não vem dentro do app e não é baixada da internet por ele.
 - Abre links para fora do jogo no seu navegador padrão.
+- Procura atualizações só nas Releases deste repositório no GitHub (usando o [electron-updater](https://www.electron.build/auto-update)). Baixa e instala apenas quando você clica, e confere o hash SHA-512 do arquivo antes de instalar. O código está em [`src/updater.js`](src/updater.js).
 - Remove a palavra `Electron` do user agent, para o site tratar o app como um Chrome comum.
 
 **O que o app não faz**
 - Não joga por você: nada de cliques automáticos, bots ou macros.
 - Não lê, guarda nem envia sua senha. O login é a própria página do pokeidle.io.
-- Não tem servidor próprio, telemetria, rastreamento, anúncios ou atualização automática.
+- Não tem servidor próprio, telemetria, rastreamento nem anúncios. A única conexão própria do app é a consulta de versão no GitHub.
 - Não pede nenhum pagamento. O botão **☕ Ajude o desenvolvedor** só abre o Buy Me a Coffee no seu navegador, e é opcional.
 
 **Como conferir você mesmo**
