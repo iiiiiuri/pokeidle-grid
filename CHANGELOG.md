@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.7.0](https://github.com/iiiiiuri/pokeidle-grid/compare/v0.6.0...v0.7.0) (2026-12-08)
+
+
+### Novidades
+
+* aviso de time parado no Centro Pokémon e de conta sem hunt ([3e4ef95](https://github.com/iiiiiuri/pokeidle-grid/commit/3e4ef95ef910d3c6e2549438ff6f6781576b711c))
+* aviso quando a internet volta, recarregando as contas que não carregaram ([3e4ef95](https://github.com/iiiiiuri/pokeidle-grid/commit/3e4ef95ef910d3c6e2549438ff6f6781576b711c))
+* aviso quando pokébolas, poções ou revives da hunt estão acabando ou acabam ([3e4ef95](https://github.com/iiiiiuri/pokeidle-grid/commit/3e4ef95ef910d3c6e2549438ff6f6781576b711c))
+* avisos pelo ntfy, com o nome da conta ([3e4ef95](https://github.com/iiiiiuri/pokeidle-grid/commit/3e4ef95ef910d3c6e2549438ff6f6781576b711c))
+
 ## [0.6.0](https://github.com/iiiiiuri/pokeidle-grid/compare/v0.5.0...v0.6.0) (2026-12-08)
 
 
