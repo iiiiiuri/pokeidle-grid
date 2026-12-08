@@ -2,197 +2,392 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
 <title>Configurações · Pokeidle Grid</title>
+<link rel="stylesheet" href="ui/theme.css">
+<script src="ui/icons.js"></script>
 <style>
-  :root { color-scheme: dark; }
-  * { box-sizing: border-box; }
-  body { margin: 0; padding: 18px 22px 40px; background: #1b1d22; color: #e6e6e6; font: 14px system-ui, sans-serif; }
-  h1 { font-size: 18px; margin: 0 0 4px; color: #ffcb3d; }
-  h2 { font-size: 14px; margin: 26px 0 10px; color: #fff; border-bottom: 1px solid #2c2f36; padding-bottom: 6px; }
-  p.sub, .hint { color: #9aa3b2; font-size: 12px; margin: 4px 0 0; line-height: 1.45; }
-  .card { background: #22252c; border: 1px solid #2c2f36; border-radius: 10px; padding: 12px; margin-bottom: 10px; }
-  .row { display: flex; gap: 8px; align-items: center; margin: 6px 0; flex-wrap: wrap; }
-  label.lbl { width: 90px; color: #9aa3b2; font-size: 12px; }
-  input[type=text], input[type=url], select {
-    flex: 1; min-width: 160px; height: 30px; background: #15171b; color: #fff; border: 1px solid #383c45;
-    border-radius: 6px; padding: 0 8px; font: inherit; font-size: 13px;
+  html, body { height: 100%; }
+  body { display: grid; grid-template-columns: 220px 1fr; font-size: 13.5px; }
+  nav { background: var(--bg); border-right: 1px solid var(--line); padding: 16px 10px; display: flex; flex-direction: column; gap: 2px; overflow-y: auto; }
+  nav .brand { display: flex; align-items: center; gap: 10px; padding: 4px 8px 16px; font-weight: 700; }
+  nav .brand img { width: 28px; height: 28px; border-radius: 7px; }
+  nav .brand small { display: block; color: var(--fg-3); font-weight: 400; font-size: 11.5px; }
+  nav a {
+    display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: var(--radius);
+    color: var(--fg-2); text-decoration: none; cursor: pointer;
   }
-  input:focus, select:focus { outline: none; border-color: #4b6cf0; }
-  button {
-    background: #2a2d35; color: inherit; border: 1px solid #383c45; border-radius: 6px;
-    height: 30px; padding: 0 12px; font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap;
-  }
-  button:hover { background: #343844; }
-  button.primary { background: #3a5bd9; border-color: #4b6cf0; }
-  button.primary:hover { background: #4566e6; }
-  button.danger { color: #f87171; }
-  .switch { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0; cursor: pointer; }
-  .switch input { margin-top: 3px; width: 16px; height: 16px; accent-color: #3a5bd9; }
-  .switch b { font-weight: 500; }
-  .exts { display: flex; gap: 14px; flex-wrap: wrap; }
-  .exts label { display: flex; gap: 6px; align-items: center; font-size: 13px; cursor: pointer; }
-  .exts input { accent-color: #3a5bd9; }
-  .lib { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid #2c2f36; }
+  nav a:hover { background: var(--bg-2); color: var(--fg); }
+  nav a.on { background: var(--bg-3); color: var(--fg); }
+  nav a.on .ic { color: var(--accent); }
+  main { overflow-y: auto; padding: 26px 32px 60px; scroll-behavior: smooth; }
+  section { max-width: 760px; margin: 0 auto 38px; scroll-margin-top: 20px; }
+  h2 { font-size: 18px; margin: 0 0 4px; display: flex; align-items: center; gap: 10px; }
+  h2 .ic { color: var(--accent); }
+  .lead { color: var(--fg-2); margin: 0 0 16px; }
+  .card { background: var(--bg-2); border: 1px solid var(--line); border-radius: 12px; padding: 4px 16px; margin-bottom: 12px; }
+  .item { display: flex; align-items: center; gap: 16px; padding: 13px 0; border-bottom: 1px solid var(--line); }
+  .item:last-child { border-bottom: 0; }
+  .item .txt { flex: 1; min-width: 0; }
+  .item .txt b { display: block; font-weight: 600; }
+  .item .txt span { display: block; color: var(--fg-2); font-size: 12.5px; margin-top: 2px; }
+  .item select, .item input[type=text], .item input[type=url] { width: 260px; }
+  .item.stack { flex-direction: column; align-items: stretch; gap: 8px; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .row > input { flex: 1; }
+  .swatches { display: flex; gap: 6px; flex-wrap: wrap; }
+  .sw { width: 22px; height: 22px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; padding: 0; outline-offset: 2px; }
+  .sw.on { border-color: #fff; }
+  .sw:focus-visible { outline: 2px solid var(--accent); }
+  .acc-head { display: flex; align-items: center; gap: 10px; padding: 12px 0 10px; border-bottom: 1px solid var(--line); }
+  .acc-head .bar { width: 4px; height: 22px; border-radius: 4px; background: var(--c); }
+  .acc-head b { font-size: 14.5px; }
+  .acc-head .st { color: var(--fg-3); font-size: 12.5px; }
+  .acc-head .sp { flex: 1; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chipx { display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 999px; background: var(--bg-3); border: 1px solid var(--line-2); cursor: pointer; }
+  .chipx input { accent-color: var(--accent); margin: 0; }
+  .layouts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; padding: 14px 0; }
+  .lay { background: var(--bg-1); border: 1px solid var(--line-2); border-radius: 10px; padding: 12px 10px 10px; cursor: pointer; text-align: center; color: var(--fg-2); }
+  .lay:hover { border-color: var(--fg-3); color: var(--fg); }
+  .lay.on { border-color: var(--accent); color: var(--fg); background: color-mix(in srgb, var(--accent) 10%, var(--bg-1)); }
+  .lay .ic { margin: 0 auto 6px; width: 34px; height: 34px; }
+  .lay small { display: block; color: var(--fg-3); font-size: 11.5px; margin-top: 2px; }
+  input[type=range] { accent-color: var(--accent); width: 180px; }
+  .lib { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
   .lib:last-child { border-bottom: 0; }
-  .lib small { color: #9aa3b2; }
-  .msg { font-size: 12px; min-height: 16px; margin-top: 4px; }
-  .msg.ok { color: #3ecf6e; } .msg.err { color: #f87171; }
-  .acc-title { display: flex; align-items: center; gap: 8px; font-weight: 600; }
-  .dot { width: 8px; height: 8px; border-radius: 50%; background: #666; }
-  .dot.ok { background: #3ecf6e; } .dot.loading { background: #e0c341; }
-  .dot.login { background: #e8913a; } .dot.crashed, .dot.unresponsive, .dot.error { background: #f05252; }
-  code { background: #15171b; padding: 1px 5px; border-radius: 4px; font-size: 12px; }
+  .lib .icon { width: 34px; height: 34px; border-radius: 8px; background: var(--bg-3); display: grid; place-items: center; color: var(--fg-2); }
+  .lib .txt { flex: 1; }
+  .lib small { color: var(--fg-3); }
+  table.keys { width: 100%; border-collapse: collapse; }
+  table.keys td { padding: 9px 0; border-bottom: 1px solid var(--line); }
+  table.keys tr:last-child td { border-bottom: 0; }
+  table.keys td:last-child { text-align: right; white-space: nowrap; }
+  .qr { width: 150px; height: 150px; border-radius: 10px; background: #fff; padding: 6px; }
+  code { background: var(--bg); padding: 2px 6px; border-radius: 5px; font-size: 12.5px; border: 1px solid var(--line); }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 999px; font-size: 12px; background: var(--bg-3); color: var(--fg-2); }
+  .pill.ok { background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); }
+  .pill.bad { background: color-mix(in srgb, var(--bad) 16%, transparent); color: #ff8a8a; }
+  .links { display: flex; gap: 8px; flex-wrap: wrap; }
+  @media (max-width: 860px) { body { grid-template-columns: 64px 1fr; } nav .label, nav .brand div { display: none; } nav a { justify-content: center; } .layouts { grid-template-columns: repeat(2, 1fr); } }
 </style>
 </head>
 <body>
-  <h1>Configurações</h1>
-  <p class="sub">Tudo fica salvo só neste computador, em <code>~/.config/Pokeidle Grid/config.json</code>.</p>
+<nav id="nav">
+  <div class="brand"><img src="ui/logo.svg" alt=""><div>Pokeidle Grid<small id="ver"></small></div></div>
+  <a data-s="contas"><i data-icon="users"></i><span class="label">Contas</span></a>
+  <a data-s="layout"><i data-icon="layout"></i><span class="label">Layout e aparência</span></a>
+  <a data-s="extensoes"><i data-icon="puzzle"></i><span class="label">Extensões</span></a>
+  <a data-s="desempenho"><i data-icon="leaf"></i><span class="label">Desempenho</span></a>
+  <a data-s="sistema"><i data-icon="monitor"></i><span class="label">Sistema</span></a>
+  <a data-s="celular"><i data-icon="phone"></i><span class="label">Celular</span></a>
+  <a data-s="avisos"><i data-icon="bell"></i><span class="label">Avisos</span></a>
+  <a data-s="atalhos"><i data-icon="keyboard"></i><span class="label">Atalhos</span></a>
+  <a data-s="sobre"><i data-icon="info"></i><span class="label">Sobre</span></a>
+</nav>
+<main id="main">
+  <section id="contas">
+    <h2><i data-icon="users"></i>Contas</h2>
+    <p class="lead">Cada conta tem a sua sessão (login separado), cor, zoom, endereço e extensões. O jogo permite até 4 contas por jogador.</p>
+    <div id="accounts"></div>
+  </section>
 
-  <h2>Contas</h2>
-  <p class="hint">Cada conta pode abrir um jogo idle de navegador diferente e ter as suas próprias extensões. O jogo permite até 4 contas por jogador.</p>
-  <div id="accounts"></div>
-
-  <h2>Extensões</h2>
-  <div class="card">
-    <div id="library"></div>
-    <div class="row" style="margin-top:10px">
-      <input type="url" id="extInput" placeholder="Link da extensão na Chrome Web Store (ou o id)">
-      <button class="primary" id="extAdd">Adicionar</button>
+  <section id="layout">
+    <h2><i data-icon="layout"></i>Layout e aparência</h2>
+    <p class="lead">Como as contas aparecem na janela. Dá para trocar a qualquer hora pela barra de cima.</p>
+    <div class="card">
+      <div class="layouts" id="layoutPick">
+        <div class="lay" data-l="grid"><i data-icon="grid"></i>Grade<small>2 × 2</small></div>
+        <div class="lay" data-l="columns"><i data-icon="columns"></i>Colunas<small>lado a lado</small></div>
+        <div class="lay" data-l="rows"><i data-icon="rows"></i>Linhas<small>uma embaixo da outra</small></div>
+        <div class="lay" data-l="spotlight"><i data-icon="spotlight"></i>Destaque<small>1 grande + as outras</small></div>
+      </div>
+      <div class="item"><div class="txt"><b>Espaço entre as contas</b><span id="gapVal"></span></div><input type="range" id="gap" min="0" max="12" step="1"></div>
+      <div class="item"><div class="txt"><b>Cabeçalho em cada conta</b><span>Nome, status, CPU/RAM, zoom e botões em cima de cada conta.</span></div><label class="toggle"><input type="checkbox" id="tileHeader"><span></span></label></div>
+      <div class="item"><div class="txt"><b>Barra compacta</b><span>Só ícones na barra de cima, para sobrar espaço.</span></div><label class="toggle"><input type="checkbox" id="compactToolbar"><span></span></label></div>
+      <div class="item"><div class="txt"><b>Mostrar atalhos</b><span>Os números <kbd>1</kbd> … <kbd>4</kbd> ao lado do nome das contas.</span></div><label class="toggle"><input type="checkbox" id="showShortcuts"><span></span></label></div>
+      <div class="item"><div class="txt"><b>Cor de destaque</b><span>Usada nos botões e no que está selecionado.</span></div><div class="swatches" id="accents"></div></div>
     </div>
-    <div class="msg" id="extMsg"></div>
-    <p class="hint">O app procura a extensão primeiro no seu navegador (Chrome, Chromium, Brave…) e, se não achar, baixa da Chrome Web Store. Depois é só marcar em quais contas ela roda.</p>
-  </div>
+  </section>
 
-  <h2>Desempenho</h2>
-  <div class="card">
-    <label class="switch"><input type="checkbox" id="lite"><span><b>Modo leve</b><br><span class="hint">Conta fora da tela (escondida no modo foco ou com a janela minimizada) desenha só 1 quadro por segundo, sem animações e sem som. O jogo continua rodando e farmando.</span></span></label>
-  </div>
-
-  <h2>Sistema</h2>
-  <div class="card">
-    <label class="switch"><input type="checkbox" id="closeToTray"><span><b>Fechar a janela só esconde o app</b><br><span class="hint">As contas continuam rodando. Volte pelo ícone na bandeja ou abrindo o app de novo. (No GNOME, o ícone da bandeja precisa da extensão AppIndicator.)</span></span></label>
-    <label class="switch"><input type="checkbox" id="preventSleep"><span><b>Impedir que o PC durma</b><br><span class="hint">Enquanto o app estiver aberto, o sistema não entra em suspensão. A tela ainda pode apagar.</span></span></label>
-    <label class="switch"><input type="checkbox" id="autostart"><span><b>Abrir junto com o sistema</b><br><span class="hint">Cria um atalho em <code>~/.config/autostart</code>.</span></span></label>
-    <div class="row">
-      <label class="lbl">Recarregar</label>
-      <select id="autoReloadMin">
-        <option value="0">Nunca recarregar sozinho</option>
-        <option value="30">A cada 30 minutos</option>
-        <option value="60">A cada 1 hora</option>
-        <option value="120">A cada 2 horas</option>
-        <option value="240">A cada 4 horas</option>
-        <option value="480">A cada 8 horas</option>
-      </select>
+  <section id="extensoes">
+    <h2><i data-icon="puzzle"></i>Extensões</h2>
+    <p class="lead">Adicione pela Chrome Web Store e escolha em quais contas cada uma roda (em Contas). O app procura primeiro no seu navegador.</p>
+    <div class="card">
+      <div id="library"></div>
+      <div class="item stack">
+        <div class="row"><input type="url" id="extInput" placeholder="Cole o link da extensão na Chrome Web Store"><button class="btn primary" id="extAdd"><i data-icon="plus" data-size="16"></i>Adicionar</button></div>
+        <span class="faint" style="font-size:12px">Extensões que dependem de recursos que o Electron não tem podem não funcionar.</span>
+      </div>
     </div>
-    <p class="hint">Recarrega as contas de tempos em tempos, menos a que você está usando. Conta que para de vez é recarregada sozinha em 5 segundos.</p>
-  </div>
+  </section>
 
-  <h2>Celular</h2>
-  <div class="card">
-    <label class="switch"><input type="checkbox" id="remoteOn"><span><b>Ver e controlar as contas pelo celular</b><br><span class="hint">Abre uma página só dentro da sua rede <b>Tailscale</b>, com senha: prints de cada conta, status, CPU/RAM e botões de recarregar e ligar/desligar. Quem não está na sua rede Tailscale não consegue acessar.</span></span></label>
-    <div id="remoteBox" hidden>
-      <div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap;margin-top:6px">
-        <img id="qr" alt="QR code do endereço" style="width:150px;height:150px;border-radius:8px;background:#fff" hidden>
-        <div style="flex:1;min-width:240px">
-          <div class="row"><label class="lbl">Endereço</label><div id="urls" style="flex:1;font-size:13px;word-break:break-all"></div></div>
-          <div class="row"><label class="lbl">Senha</label><code id="rpass" style="font-size:14px;user-select:all"></code><button id="newPass">Gerar outra</button></div>
-          <div class="row"><label class="lbl">Porta</label><input type="text" id="rport" style="max-width:100px;flex:0"><button id="savePort">Salvar</button></div>
+  <section id="desempenho">
+    <h2><i data-icon="leaf"></i>Desempenho</h2>
+    <p class="lead">O jogo continua rodando igual: o app só faz ele desenhar menos.</p>
+    <div class="card">
+      <div class="item"><div class="txt"><b>Economia</b><span>Normal 60 FPS · Economia 30 FPS sem brilhos nas contas sem foco · Máxima 15/5 FPS sem brilhos.</span></div>
+        <div class="seg" id="fpsSeg">
+          <button data-m="normal"><i data-icon="zap" data-size="15"></i>Normal</button>
+          <button data-m="economia"><i data-icon="leaf" data-size="15"></i>Economia</button>
+          <button data-m="maxima"><i data-icon="battery" data-size="15"></i>Máxima</button>
         </div>
       </div>
-      <div class="msg" id="remoteMsg"></div>
-      <p class="hint">No celular: instale o app do Tailscale e entre com a mesma conta deste PC, depois leia o QR code ou abra o endereço no navegador. Dica: adicione à tela inicial para abrir como app. Gerar outra senha desconecta todos os celulares.</p>
+      <div class="item"><div class="txt"><b>Modo leve</b><span>Conta fora da tela (escondida ou com a janela minimizada) desenha 1 quadro por segundo, sem animações e sem som, e continua farmando.</span></div><label class="toggle"><input type="checkbox" id="lite"><span></span></label></div>
     </div>
-  </div>
+  </section>
 
-  <h2>Avisos</h2>
-  <div class="card">
-    <label class="switch"><input type="checkbox" id="accountDown"><span><b>Avisar quando uma conta parar</b><br><span class="hint">Página que fechou, travou, não carregou ou caiu na tela de login.</span></span></label>
-    <label class="switch"><input type="checkbox" id="desktop"><span><b>Notificação no computador</b></span></label>
-    <div class="row">
-      <label class="lbl">Discord</label>
-      <input type="url" id="webhook" placeholder="https://discord.com/api/webhooks/…">
-      <button class="primary" id="saveWebhook">Salvar</button>
-      <button id="testWebhook">Testar</button>
+  <section id="sistema">
+    <h2><i data-icon="monitor"></i>Sistema</h2>
+    <p class="lead">Para deixar as contas rodando sem você olhar.</p>
+    <div class="card">
+      <div class="item"><div class="txt"><b>Fechar a janela só esconde o app</b><span>As contas continuam rodando. Volte pela bandeja ou abrindo o app de novo. No GNOME, o ícone da bandeja precisa da extensão AppIndicator.</span></div><label class="toggle"><input type="checkbox" id="closeToTray"><span></span></label></div>
+      <div class="item"><div class="txt"><b>Impedir que o PC durma</b><span>Enquanto o app estiver aberto. A tela ainda pode apagar.</span></div><label class="toggle"><input type="checkbox" id="preventSleep"><span></span></label></div>
+      <div class="item"><div class="txt"><b>Abrir junto com o sistema</b><span>Cria um atalho em <code>~/.config/autostart</code>.</span></div><label class="toggle"><input type="checkbox" id="autostart"><span></span></label></div>
+      <div class="item"><div class="txt"><b>Recarregar as contas sozinho</b><span>Menos a que você está usando. Conta que para de vez volta sozinha em 5 s.</span></div>
+        <select id="autoReloadMin">
+          <option value="0">Nunca</option><option value="30">A cada 30 minutos</option><option value="60">A cada 1 hora</option>
+          <option value="120">A cada 2 horas</option><option value="240">A cada 4 horas</option><option value="480">A cada 8 horas</option>
+        </select>
+      </div>
     </div>
-    <div class="msg" id="webhookMsg"></div>
-    <p class="hint">Para receber no celular, use o app do Discord: num servidor seu, abra Editar canal → Integrações → Webhooks → Novo webhook → Copiar URL, e cole aqui. Os avisos chegam como mensagem nesse canal.</p>
-  </div>
+  </section>
+
+  <section id="celular">
+    <h2><i data-icon="phone"></i>Celular</h2>
+    <p class="lead">Veja e controle as contas pelo celular, só dentro da sua rede Tailscale e com senha.</p>
+    <div class="card">
+      <div class="item"><div class="txt"><b>Ver e controlar pelo celular</b><span>Prints de cada conta, status, CPU/RAM e botões de recarregar e ligar/desligar.</span></div><label class="toggle"><input type="checkbox" id="remoteOn"><span></span></label></div>
+      <div id="remoteBox" hidden>
+        <div class="item" style="align-items:flex-start">
+          <img id="qr" class="qr" alt="QR code do endereço" hidden>
+          <div class="txt">
+            <div id="remoteStatus" style="margin-bottom:10px"></div>
+            <div class="faint" style="font-size:12px;margin-bottom:4px">Endereço</div>
+            <div id="urls" style="margin-bottom:10px;word-break:break-all"></div>
+            <div class="faint" style="font-size:12px;margin-bottom:4px">Senha</div>
+            <div class="row"><code id="rpass" style="font-size:15px;user-select:all"></code><button class="btn ghost" id="newPass"><i data-icon="reload" data-size="15"></i>Gerar outra</button></div>
+          </div>
+        </div>
+        <div class="item"><div class="txt"><b>Porta</b><span>Mude só se a 7420 já estiver em uso.</span></div><div class="row"><input type="text" id="rport" style="width:90px"><button class="btn" id="savePort">Salvar</button></div></div>
+        <div class="item"><div class="txt"><span>No celular: instale o app do Tailscale, entre com a mesma conta deste PC e leia o QR code. Dica: adicione à tela inicial para abrir como app. Gerar outra senha desconecta todos os celulares.</span></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="avisos">
+    <h2><i data-icon="bell"></i>Avisos</h2>
+    <p class="lead">Saiba na hora quando uma conta para.</p>
+    <div class="card">
+      <div class="item"><div class="txt"><b>Avisar quando uma conta parar</b><span>Página que fechou, travou, não carregou ou caiu na tela de login.</span></div><label class="toggle"><input type="checkbox" id="accountDown"><span></span></label></div>
+      <div class="item"><div class="txt"><b>Notificação no computador</b></div><label class="toggle"><input type="checkbox" id="desktop"><span></span></label></div>
+      <div class="item stack">
+        <div class="txt"><b>Discord</b><span>Num servidor seu: Editar canal → Integrações → Webhooks → Novo webhook → Copiar URL. Chega no celular pelo app do Discord.</span></div>
+        <div class="row"><input type="url" id="webhook" placeholder="https://discord.com/api/webhooks/…"><button class="btn primary" id="saveWebhook">Salvar</button><button class="btn" id="testWebhook">Testar</button></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="atalhos">
+    <h2><i data-icon="keyboard"></i>Atalhos</h2>
+    <p class="lead">Funcionam com o foco em qualquer conta.</p>
+    <div class="card">
+      <table class="keys">
+        <tr><td>Focar uma conta</td><td><kbd>Ctrl</kbd> <kbd>1</kbd> … <kbd>4</kbd></td></tr>
+        <tr><td>Sair do foco</td><td><kbd>Esc</kbd></td></tr>
+        <tr><td>Grade</td><td><kbd>Ctrl</kbd> <kbd>G</kbd></td></tr>
+        <tr><td>Colunas</td><td><kbd>Ctrl</kbd> <kbd>L</kbd></td></tr>
+        <tr><td>Destacar a conta atual</td><td><kbd>Ctrl</kbd> <kbd>K</kbd></td></tr>
+        <tr><td>Zoom da conta</td><td><kbd>Ctrl</kbd> <kbd>+</kbd> &nbsp; <kbd>Ctrl</kbd> <kbd>−</kbd> &nbsp; <kbd>Ctrl</kbd> <kbd>0</kbd></td></tr>
+        <tr><td>Recarregar a conta</td><td><kbd>F5</kbd></td></tr>
+        <tr><td>Configurações</td><td><kbd>Ctrl</kbd> <kbd>,</kbd></td></tr>
+        <tr><td>Renomear conta</td><td>duplo clique no nome, na barra</td></tr>
+        <tr><td>Mais opções da conta</td><td>botão direito no nome ou em ⋯</td></tr>
+      </table>
+    </div>
+  </section>
+
+  <section id="sobre">
+    <h2><i data-icon="info"></i>Sobre</h2>
+    <p class="lead">Código aberto (MIT), sem servidor próprio, sem telemetria e sem automação de jogo.</p>
+    <div class="card">
+      <div class="item"><div class="txt"><b id="aboutVer"></b><span>Seus dados (logins e configurações) ficam só em <code>~/.config/Pokeidle Grid/</code>.</span></div></div>
+      <div class="item"><div class="links">
+        <button class="btn" data-link="repo"><i data-icon="external" data-size="15"></i>Código no GitHub</button>
+        <button class="btn" data-link="transparency"><i data-icon="shield" data-size="15"></i>Transparência</button>
+        <button class="btn" data-link="releases"><i data-icon="update" data-size="15"></i>Versões</button>
+        <button class="btn" data-link="support" style="background:#ffdd00;color:#1b1d22;border-color:transparent"><i data-icon="coffee" data-size="15"></i>Ajude o desenvolvedor</button>
+      </div></div>
+    </div>
+  </section>
+</main>
+<div class="toast" id="toast"><span id="toastIc"></span><span id="toastTx"></span></div>
 
 <script>
+  icons.paint();
   let data = null;
   let library = [];
   const $ = (id) => document.getElementById(id);
   const el = (tag, attrs = {}, ...kids) => {
     const e = document.createElement(tag);
     for (const [k, v] of Object.entries(attrs)) {
-      if (k === 'class') e.className = v; else if (k.startsWith('on')) e[k] = v; else if (k in e) e[k] = v; else e.setAttribute(k, v);
+      if (k === 'class') e.className = v;
+      else if (k === 'style') e.setAttribute('style', v);
+      else if (k === 'html') e.innerHTML = v;
+      else if (k.startsWith('on')) e[k] = v;
+      else if (k in e) e[k] = v;
+      else e.setAttribute(k, v);
     }
-    e.append(...kids);
+    e.append(...kids.filter((x) => x !== null && x !== undefined));
     return e;
   };
-  const show = (id, ok, text) => { const m = $(id); m.className = 'msg ' + (ok ? 'ok' : 'err'); m.textContent = text; };
+  const STATUS = { ok: 'Jogando', loading: 'Carregando', login: 'Na tela de login', crashed: 'Parou', unresponsive: 'Travada', error: 'Erro ao carregar', off: 'Desligada' };
 
-  async function save(patch, msgId) {
+  let toastT;
+  function toast(ok, text) {
+    $('toast').className = 'toast show ' + (ok ? 'ok' : 'err');
+    $('toastIc').innerHTML = icons.svg(ok ? 'check' : 'info', 16);
+    $('toastTx').textContent = text;
+    clearTimeout(toastT);
+    toastT = setTimeout(() => $('toast').classList.remove('show'), 2600);
+  }
+
+  async function save(patch, okText = 'Salvo') {
     const r = await grid.setSettings(patch);
-    if (msgId) show(msgId, r.ok, r.ok ? 'Salvo ✓' : r.error);
-    else if (!r.ok) alert(r.error);
+    toast(r.ok, r.ok ? okText : r.error);
     return r;
+  }
+
+  // ---------- Navegação ----------
+  document.querySelectorAll('nav a').forEach((a) => { a.onclick = () => goto(a.dataset.s); });
+  function goto(id) {
+    const target = $(id) || (id.startsWith('conta-') ? $('acc-' + id.split('-')[1]) : null);
+    target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  // Marca no menu a seção que está no topo da área visível.
+  function markNav() {
+    const m = $('main');
+    let cur = 'contas';
+    for (const sec of document.querySelectorAll('section')) if (sec.offsetTop - m.offsetTop <= m.scrollTop + 60) cur = sec.id;
+    if (m.scrollTop + m.clientHeight >= m.scrollHeight - 4) cur = 'sobre';
+    document.querySelectorAll('nav a').forEach((x) => x.classList.toggle('on', x.dataset.s === cur));
+  }
+  $('main').addEventListener('scroll', markNav, { passive: true });
+  markNav();
+  grid.onGoto((s) => goto(s));
+
+  // ---------- Contas ----------
+  function swatches(colors, current, onPick) {
+    return el('div', { class: 'swatches' }, ...colors.map((c) => {
+      const b = el('button', { class: 'sw' + (c.toLowerCase() === String(current).toLowerCase() ? ' on' : ''), title: c, style: `background:${c}` });
+      b.onclick = () => onPick(c);
+      return b;
+    }));
   }
 
   function renderAccounts() {
     const box = $('accounts');
     box.innerHTML = '';
-    data.config.accounts.forEach((a, i) => {
+    const { config, defaults } = data;
+    config.order.forEach((i, pos) => {
+      const a = config.accounts[i];
       const status = data.state.accounts[i]?.status || 'off';
       const name = el('input', { type: 'text', value: a.name, maxLength: 30 });
       const url = el('input', { type: 'url', value: a.url });
-      const checks = library.map((e) => {
+      const zoom = el('select', {}, ...defaults.zooms.map((z) => el('option', { value: String(z), textContent: Math.round(z * 100) + '%', selected: Math.abs(z - (a.zoom || 1)) < 0.001 })));
+      zoom.onchange = () => save({ account: { idx: i, zoom: Number(zoom.value) } }, 'Zoom aplicado');
+      const exts = library.map((e) => {
         const c = el('input', { type: 'checkbox', checked: (a.extensions || []).includes(e.id) });
         c.dataset.id = e.id;
-        return el('label', {}, c, `${e.name}`);
+        return el('label', { class: 'chipx' }, c, e.name);
       });
-      const msgId = 'accMsg' + i;
-      const saveBtn = el('button', {
-        class: 'primary',
-        onclick: async () => {
-          const exts = checks.map((l) => l.querySelector('input')).filter((c) => c.checked).map((c) => c.dataset.id);
-          const r = await save({ account: { idx: i, name: name.value, url: url.value, extensions: exts } }, msgId);
-          if (r.ok) await refresh();
-        },
-      }, 'Salvar conta');
-      const reset = el('button', { onclick: () => { url.value = data.defaults.url; } }, 'Pokeidle');
-      box.append(el('div', { class: 'card' },
-        el('div', { class: 'acc-title' }, el('span', { class: 'dot ' + status }), `Conta ${i + 1}`),
-        el('div', { class: 'row' }, el('label', { class: 'lbl' }, 'Nome'), name),
-        el('div', { class: 'row' }, el('label', { class: 'lbl' }, 'Endereço'), url, reset),
-        el('div', { class: 'row' }, el('label', { class: 'lbl' }, 'Extensões'),
-          library.length ? el('div', { class: 'exts' }, ...checks) : el('span', { class: 'hint' }, 'Nenhuma extensão na biblioteca.')),
-        el('div', { class: 'row' }, saveBtn, el('div', { class: 'msg', id: msgId }))));
+      const on = el('input', { type: 'checkbox', checked: a.enabled });
+      on.onchange = () => { grid.toggle(i); setTimeout(refresh, 300); };
+      const up = el('button', { class: 'ibtn', title: 'Mover para antes', disabled: pos === 0, html: icons.svg('up', 16) });
+      const down = el('button', { class: 'ibtn', title: 'Mover para depois', disabled: pos === config.order.length - 1, html: icons.svg('down', 16) });
+      up.onclick = () => { grid.move(i, -1); setTimeout(refresh, 150); };
+      down.onclick = () => { grid.move(i, +1); setTimeout(refresh, 150); };
+      const saveBtn = el('button', { class: 'btn primary', textContent: 'Salvar' });
+      saveBtn.onclick = async () => {
+        const ids = exts.map((l) => l.querySelector('input')).filter((c) => c.checked).map((c) => c.dataset.id);
+        const r = await save({ account: { idx: i, name: name.value, url: url.value, extensions: ids } }, `${name.value} salva`);
+        if (r.ok) refresh();
+      };
+      const reset = el('button', { class: 'btn ghost', textContent: 'Pokeidle', title: 'Voltar para o pokeidle.io' });
+      reset.onclick = () => { url.value = defaults.url; };
+      box.append(el('div', { class: 'card', id: 'acc-' + i, style: `--c:${a.color}` },
+        el('div', { class: 'acc-head' },
+          el('span', { class: 'bar' }), el('span', { class: 'dot ' + status }),
+          el('b', { textContent: a.name }), el('span', { class: 'st', textContent: STATUS[status] || '' }),
+          el('span', { class: 'sp' }), up, down, el('label', { class: 'toggle', title: a.enabled ? 'Ligada' : 'Desligada' }, on, el('span'))),
+        el('div', { class: 'item' }, el('div', { class: 'txt' }, el('b', { textContent: 'Nome' })), name),
+        el('div', { class: 'item' }, el('div', { class: 'txt' }, el('b', { textContent: 'Endereço' }), el('span', { textContent: 'Qualquer jogo idle de navegador (https://).' })), el('div', { class: 'row' }, url, reset)),
+        el('div', { class: 'item' }, el('div', { class: 'txt' }, el('b', { textContent: 'Cor' })),
+          swatches(defaults.colors, a.color, (c) => save({ account: { idx: i, color: c } }, 'Cor trocada').then(refresh))),
+        el('div', { class: 'item' }, el('div', { class: 'txt' }, el('b', { textContent: 'Zoom' }), el('span', { textContent: 'Diminua para o jogo caber inteiro em telas pequenas.' })), zoom),
+        el('div', { class: 'item stack' }, el('div', { class: 'txt' }, el('b', { textContent: 'Extensões nesta conta' })),
+          library.length ? el('div', { class: 'chips' }, ...exts) : el('span', { class: 'faint', textContent: 'Nenhuma extensão na biblioteca.' })),
+        el('div', { class: 'item', style: 'justify-content:flex-end' }, saveBtn)));
     });
   }
 
+  // ---------- Layout ----------
+  function renderLayout() {
+    const { config, defaults } = data;
+    const base = config.layout === 'focus' ? config.lastLayout : config.layout;
+    document.querySelectorAll('#layoutPick .lay').forEach((d) => {
+      d.classList.toggle('on', d.dataset.l === base);
+      d.onclick = () => save({ layout: d.dataset.l }, 'Layout trocado').then(refresh);
+    });
+    $('gap').value = config.ui.gap;
+    $('gapVal').textContent = config.ui.gap ? `${config.ui.gap} px` : 'Sem espaço';
+    $('tileHeader').checked = config.ui.tileHeader;
+    $('compactToolbar').checked = config.ui.compactToolbar;
+    $('showShortcuts').checked = config.ui.showShortcuts;
+    const acc = swatches(defaults.accents, config.ui.accent, (c) => save({ ui: { accent: c } }, 'Cor de destaque trocada').then(refresh));
+    acc.id = 'accents';
+    $('accents').replaceWith(acc);
+    document.documentElement.style.setProperty('--accent', config.ui.accent);
+  }
+  $('gap').oninput = (e) => { $('gapVal').textContent = Number(e.target.value) ? `${e.target.value} px` : 'Sem espaço'; };
+  $('gap').onchange = (e) => save({ ui: { gap: Number(e.target.value) } }, 'Espaço ajustado');
+  for (const k of ['tileHeader', 'compactToolbar', 'showShortcuts']) $(k).onchange = (e) => save({ ui: { [k]: e.target.checked } });
+
+  // ---------- Extensões ----------
   function renderLibrary() {
     const box = $('library');
     box.innerHTML = '';
-    if (!library.length) { box.append(el('p', { class: 'hint' }, 'Nenhuma extensão ainda.')); return; }
+    if (!library.length) { box.append(el('div', { class: 'item' }, el('span', { class: 'faint', textContent: 'Nenhuma extensão ainda.' }))); return; }
     for (const e of library) {
       const used = data.config.accounts.filter((a) => (a.extensions || []).includes(e.id)).length;
+      const rm = el('button', { class: 'btn ghost danger', html: icons.svg('trash', 15) + 'Remover' });
+      rm.onclick = async () => {
+        if (!confirm(`Remover ${e.name} do app? Ela sai de todas as contas.`)) return;
+        await grid.removeExtension(e.id);
+        toast(true, `${e.name} removida`);
+        refresh();
+      };
       box.append(el('div', { class: 'lib' },
-        el('div', {}, el('div', {}, e.name), el('small', {}, `v${e.version} · de ${e.source || '?'} · em ${used} conta(s)`)),
-        el('button', {
-          class: 'danger',
-          onclick: async () => {
-            if (!confirm(`Remover ${e.name} do app? Ela sai de todas as contas.`)) return;
-            await grid.removeExtension(e.id);
-            await refresh();
-          },
-        }, 'Remover')));
+        el('div', { class: 'icon', html: icons.svg('puzzle', 18) }),
+        el('div', { class: 'txt' }, el('div', { textContent: e.name }), el('small', { textContent: `v${e.version} · de ${e.source || '?'} · em ${used} de 4 contas` })),
+        rm));
     }
   }
+  $('extAdd').onclick = async () => {
+    const b = $('extAdd'); b.disabled = true;
+    const r = await grid.addExtension($('extInput').value);
+    b.disabled = false;
+    toast(r.ok, r.ok ? `${r.ext.name} adicionada. Marque em quais contas ela roda.` : r.error);
+    if (r.ok) { $('extInput').value = ''; refresh(); }
+  };
 
+  // ---------- Desempenho e sistema ----------
   function renderSystem() {
     const c = data.config;
+    document.querySelectorAll('#fpsSeg button').forEach((b) => {
+      b.classList.toggle('on', b.dataset.m === c.fpsMode);
+      b.onclick = () => { grid.setFps(b.dataset.m); setTimeout(refresh, 150); };
+    });
     $('lite').checked = c.lite;
     $('closeToTray').checked = c.system.closeToTray;
     $('preventSleep').checked = c.system.preventSleep;
@@ -201,33 +396,21 @@
     $('accountDown').checked = c.notify.accountDown;
     $('desktop').checked = c.notify.desktop;
     if (document.activeElement !== $('webhook')) $('webhook').value = c.notify.discordWebhook || '';
+    $('ver').textContent = 'v' + data.defaults.version;
+    $('aboutVer').textContent = 'Pokeidle Grid v' + data.defaults.version;
   }
-
-  async function refresh() {
-    data = await grid.getSettings();
-    library = data.state.extensions;
-    renderAccounts();
-    renderLibrary();
-    renderSystem();
-  }
-
   $('lite').onchange = (e) => save({ lite: e.target.checked });
   for (const k of ['closeToTray', 'preventSleep', 'autostart']) $(k).onchange = (e) => save({ system: { [k]: e.target.checked } });
   $('autoReloadMin').onchange = (e) => save({ system: { autoReloadMin: Number(e.target.value) } });
   for (const k of ['accountDown', 'desktop']) $(k).onchange = (e) => save({ notify: { [k]: e.target.checked } });
-  $('saveWebhook').onclick = () => save({ notify: { discordWebhook: $('webhook').value } }, 'webhookMsg');
+  $('saveWebhook').onclick = () => save({ notify: { discordWebhook: $('webhook').value } }, 'Webhook salvo');
   $('testWebhook').onclick = async () => {
-    show('webhookMsg', true, 'Enviando…');
     const r = await grid.testDiscord();
-    show('webhookMsg', r.ok, r.ok ? 'Mensagem de teste enviada ✓' : r.error);
+    toast(r.ok, r.ok ? 'Mensagem de teste enviada' : r.error);
   };
-  $('extAdd').onclick = async () => {
-    show('extMsg', true, 'Procurando…');
-    const r = await grid.addExtension($('extInput').value);
-    show('extMsg', r.ok, r.ok ? `${r.ext.name} v${r.ext.version} adicionada (de ${r.ext.source}). Marque nas contas abaixo ou acima.` : r.error);
-    if (r.ok) { $('extInput').value = ''; await refresh(); }
-  };
+  document.querySelectorAll('[data-link]').forEach((b) => { b.onclick = () => grid.openLink(b.dataset.link); });
 
+  // ---------- Celular ----------
   async function renderRemote(info) {
     info = info || await grid.remoteInfo();
     $('remoteOn').checked = info.enabled;
@@ -235,32 +418,46 @@
     $('rpass').textContent = info.password || '';
     if (document.activeElement !== $('rport')) $('rport').value = info.port;
     $('urls').innerHTML = '';
-    for (const u of info.urls) $('urls').append(el('div', {}, u));
+    for (const u of info.urls) $('urls').append(el('div', { textContent: u }));
     if (!info.urls.length) $('urls').textContent = '—';
     $('qr').hidden = !info.qr;
     if (info.qr) $('qr').src = info.qr;
-    if (info.error) show('remoteMsg', false, info.error);
-    else if (info.running) show('remoteMsg', true, 'Ligado ✓ Só acessível pela sua rede Tailscale.');
-    else $('remoteMsg').textContent = '';
+    $('remoteStatus').innerHTML = '';
+    if (info.error) $('remoteStatus').append(el('span', { class: 'pill bad', html: icons.svg('info', 13) }, info.error));
+    else if (info.running) $('remoteStatus').append(el('span', { class: 'pill ok', html: icons.svg('shield', 13) }, 'Ligado · só na sua rede Tailscale'));
   }
   $('remoteOn').onchange = async (e) => { const r = await grid.setRemote({ enabled: e.target.checked }); renderRemote(r.info); };
   $('newPass').onclick = async () => {
     if (!confirm('Gerar uma senha nova? Os celulares conectados vão precisar entrar de novo.')) return;
-    const r = await grid.setRemote({ newPassword: true }); renderRemote(r.info);
+    const r = await grid.setRemote({ newPassword: true }); renderRemote(r.info); toast(true, 'Senha nova gerada');
   };
   $('savePort').onclick = async () => {
     const r = await grid.setRemote({ port: $('rport').value });
-    if (!r.ok) show('remoteMsg', false, r.error); else renderRemote(r.info);
+    if (!r.ok) toast(false, r.error); else { renderRemote(r.info); toast(true, 'Porta salva'); }
   };
-  renderRemote();
-  window.addEventListener('focus', () => renderRemote());
 
+  // ---------- Geral ----------
+  async function refresh() {
+    data = await grid.getSettings();
+    library = data.state.extensions;
+    renderAccounts();
+    renderLayout();
+    renderLibrary();
+    renderSystem();
+  }
   grid.onState((s) => {
     if (!data) return;
     data.state = s;
-    document.querySelectorAll('.acc-title .dot').forEach((d, i) => { d.className = 'dot ' + (s.accounts[i]?.status || 'off'); });
+    document.documentElement.style.setProperty('--accent', s.ui.accent);
+    document.querySelectorAll('.acc-head').forEach((h) => {
+      const i = Number(h.parentElement.id.split('-')[1]);
+      const st = s.accounts[i]?.status || 'off';
+      h.querySelector('.dot').className = 'dot ' + st;
+      h.querySelector('.st').textContent = STATUS[st] || '';
+    });
   });
-  refresh();
+  window.addEventListener('focus', () => { renderRemote(); });
+  refresh().then(() => renderRemote());
 </script>
 </body>
 </html>

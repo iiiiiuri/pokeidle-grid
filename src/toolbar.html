@@ -2,155 +2,185 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
+<link rel="stylesheet" href="ui/theme.css">
+<script src="ui/icons.js"></script>
 <style>
-  :root { color-scheme: dark; }
-  * { box-sizing: border-box; }
+  html, body { height: 40px; overflow: hidden; user-select: none; }
   body {
-    margin: 0; height: 40px; display: flex; align-items: center; gap: 6px; padding: 0 8px;
-    background: #1b1d22; color: #e6e6e6; font: 13px system-ui, sans-serif; user-select: none;
-    border-bottom: 1px solid #2c2f36; overflow: hidden;
+    display: flex; align-items: center; gap: 8px; padding: 0 8px;
+    background: var(--bg); border-bottom: 1px solid var(--line);
   }
-  .brand { font-weight: 600; margin-right: 2px; color: #ffcb3d; white-space: nowrap; }
-  button {
-    background: #2a2d35; color: inherit; border: 1px solid #383c45; border-radius: 6px;
-    height: 28px; padding: 0 10px; font: inherit; cursor: pointer; white-space: nowrap;
+  .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; white-space: nowrap; margin-right: 2px; }
+  .brand img { width: 22px; height: 22px; border-radius: 6px; }
+  .brand b { color: var(--brand); font-weight: 700; }
+  .sep { width: 1px; height: 22px; background: var(--line); flex: none; }
+  .accs { display: flex; gap: 4px; min-width: 0; overflow: hidden; }
+  .acc {
+    display: flex; align-items: center; gap: 7px; height: 30px; padding: 0 6px 0 10px; border-radius: var(--radius);
+    background: var(--bg-2); border: 1px solid var(--line); cursor: pointer; white-space: nowrap; position: relative; min-width: 0;
   }
-  button:hover { background: #343844; }
-  button.on { background: #3a5bd9; border-color: #4b6cf0; }
-  .seg { display: flex; }
-  .seg button { border-radius: 0; }
-  .seg button:first-child { border-radius: 6px 0 0 6px; }
-  .seg button:last-child { border-radius: 0 6px 6px 0; border-left: 0; }
-  .acc { display: flex; align-items: center; }
-  .acc button.name { border-radius: 6px 0 0 6px; display: flex; align-items: center; gap: 6px; }
-  .acc button.pw { border-radius: 0 6px 6px 0; border-left: 0; padding: 0 7px; color: #9aa; }
-  .acc.off button.name { opacity: .45; text-decoration: line-through; }
-  .acc.off button.pw { color: #f66; }
-  .dot { width: 8px; height: 8px; border-radius: 50%; background: #666; flex: none; }
-  .dot.ok { background: #3ecf6e; } .dot.loading { background: #e0c341; }
-  .dot.login { background: #e8913a; } .dot.crashed, .dot.unresponsive, .dot.error { background: #f05252; }
-  .key { opacity: .55; font-size: 11px; }
-  input { height: 28px; width: 120px; background: #111; color: #fff; border: 1px solid #4b6cf0; border-radius: 6px; padding: 0 6px; font: inherit; }
-  .sp { flex: 1; }
-  .chip { font-size: 12px; color: #9aa3b2; white-space: nowrap; font-variant-numeric: tabular-nums; }
-  select {
-    background: #2a2d35; color: inherit; border: 1px solid #383c45; border-radius: 6px;
-    height: 28px; padding: 0 6px; font: inherit; cursor: pointer;
+  .acc::before { content: ""; position: absolute; left: 0; top: 6px; bottom: 6px; width: 3px; border-radius: 3px; background: var(--c); }
+  .acc:hover { background: var(--bg-3); }
+  .acc.on { border-color: var(--c); background: color-mix(in srgb, var(--c) 14%, var(--bg-2)); }
+  .acc.off { opacity: .5; }
+  .acc.off .nm { text-decoration: line-through; }
+  .acc .nm { overflow: hidden; text-overflow: ellipsis; max-width: 120px; }
+  .acc { flex: 0 1 auto; }
+  .acc kbd { padding: 0 4px; min-width: 0; font-size: 10.5px; }
+  .acc .pw { width: 22px; height: 22px; border-radius: 6px; color: var(--fg-3); }
+  .acc .pw:hover { color: var(--bad); background: var(--bg-4); }
+  .acc.off .pw { color: var(--ok); }
+  .acc input { height: 22px; width: 110px; padding: 0 6px; font-size: 13px; }
+  .sp { flex: 1; min-width: 6px; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 9px; border-radius: var(--radius);
+    color: var(--fg-2); font-variant-numeric: tabular-nums; background: transparent; border: 1px solid transparent; cursor: pointer; white-space: nowrap; font: inherit;
   }
-  select:hover { background: #343844; }
-  button.upd { color: #9aa3b2; }
-  button.upd.hot { background: #1f7a3d; border-color: #2a9a50; color: #fff; font-weight: 600; }
-  button.upd.hot:hover { background: #23904a; }
-  button.upd.err { color: #f0a35b; }
-  button.icon { padding: 0 8px; }
-  button.coffee { background: #ffdd00; color: #1b1d22; border-color: #e6c700; font-weight: 600; }
-  button.coffee:hover { background: #ffe74d; }
+  .chip:hover { background: var(--bg-3); color: var(--fg); }
+  .chip .ic { color: var(--fg-3); }
+  .upd { font-weight: 500; }
+  .upd.hot { background: #1d7a42; color: #fff; border-color: #27a058; }
+  .upd.hot .ic { color: #fff; }
+  .upd.err { color: var(--warn); }
+  .unfocus { background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--fg); border-color: color-mix(in srgb, var(--accent) 50%, transparent); }
+  .coffee { background: #ffdd00; color: #1b1d22; border-color: transparent; font-weight: 600; }
+  .coffee:hover { background: #ffe74d; }
+  /* Barra compacta: só ícones */
+  body.compact .label, body.compact .brand b, body.compact kbd { display: none; }
+  body.compact .coffee { width: 30px; padding: 0; }
+  body.compact .acc { padding-left: 9px; }
+  @media (max-width: 1680px) { .label.opt { display: none; } }
+  @media (max-width: 1280px) { .brand b, .acc kbd { display: none; } }
+  @media (max-width: 1050px) { .coffee .label { display: none; } .coffee { width: 30px; padding: 0; } #metricsText { display: none; } }
 </style>
 </head>
 <body>
-  <span class="brand">Pokeidle Grid</span>
-  <div class="seg">
-    <button id="grid" title="Grade 2×2 (Ctrl+G)">▦ Grade</button>
-    <button id="columns" title="Todas lado a lado em colunas (Ctrl+L)">▥ Colunas</button>
+  <div class="brand"><img src="ui/logo.svg" alt=""><b>Pokeidle Grid</b></div>
+  <div class="seg" id="layouts" role="group" aria-label="Layout">
+    <button data-l="grid" title="Grade (Ctrl+G)"><i data-icon="grid" data-size="16"></i><span class="label opt">Grade</span></button>
+    <button data-l="columns" title="Colunas (Ctrl+L)"><i data-icon="columns" data-size="16"></i><span class="label opt">Colunas</span></button>
+    <button data-l="rows" title="Linhas"><i data-icon="rows" data-size="16"></i><span class="label opt">Linhas</span></button>
+    <button data-l="spotlight" title="Destaque: uma grande e as outras ao lado (Ctrl+K)"><i data-icon="spotlight" data-size="16"></i><span class="label opt">Destaque</span></button>
   </div>
-  <div id="accs" style="display:flex;gap:6px"></div>
+  <button class="chip unfocus" id="unfocus" hidden title="Voltar ao layout anterior (Esc)"><i data-icon="unfocus" data-size="15"></i><span class="label opt">Sair do foco</span></button>
+  <span class="sep"></span>
+  <div class="accs" id="accs"></div>
   <span class="sp"></span>
-  <button id="metrics" class="chip" title="Quanto o app inteiro usa do processador (100% = o PC todo) e da memória. Clique para abrir o relatório flutuante com o detalhe por conta.">CPU – · RAM –</button>
-  <select id="fps" title="O jogo continua rodando igual, só desenha menos. Economia: 30 FPS e pausa brilhos/estrelas nas contas sem foco. Máx. economia: 15 FPS na conta em foco, 5 nas outras, sem brilhos.">
-    <option value="normal">⚡ Normal</option>
-    <option value="economia">🍃 Economia</option>
-    <option value="maxima">🔋 Máx. economia</option>
-  </select>
-  <button id="upd" class="upd"></button>
-  <button id="reloadAll" class="icon" title="Recarregar todas as contas ligadas">↻</button>
-  <button id="report" class="icon" title="Relatório flutuante por cima das outras janelas">📊</button>
-  <button id="settings" class="icon" title="Configurações (Ctrl+,)">⚙</button>
-  <button id="support" class="coffee" title="Abre o Buy Me a Coffee no seu navegador. Opcional: o app é e continua gratuito.">☕ Ajude o desenvolvedor</button>
+  <button class="chip" id="metrics" title="Quanto o app inteiro usa do processador (100% = o PC todo) e da memória. Clique para o relatório por conta.">
+    <i data-icon="cpu" data-size="15"></i><span id="metricsText">–</span>
+  </button>
+  <div class="seg" id="fps" role="group" aria-label="Economia">
+    <button data-m="normal" title="Normal: 60 FPS"><i data-icon="zap" data-size="15"></i></button>
+    <button data-m="economia" title="Economia: 30 FPS e sem brilhos nas contas sem foco"><i data-icon="leaf" data-size="15"></i></button>
+    <button data-m="maxima" title="Máxima economia: 15 FPS na conta em foco, 5 nas outras, sem brilhos"><i data-icon="battery" data-size="15"></i></button>
+  </div>
+  <button class="chip upd" id="upd"></button>
+  <button class="ibtn" id="reloadAll" title="Recarregar todas as contas"><i data-icon="reload"></i></button>
+  <button class="ibtn" id="report" title="Relatório flutuante"><i data-icon="chart"></i></button>
+  <button class="ibtn" id="settings" title="Configurações (Ctrl+,)"><i data-icon="settings"></i></button>
+  <button class="btn coffee" id="support" title="Abre o Buy Me a Coffee no navegador. Opcional: o app é e continua gratuito."><i data-icon="coffee" data-size="16"></i><span class="label">Ajude o desenvolvedor</span></button>
 <script>
+  icons.paint();
   let state = null;
   const $ = (id) => document.getElementById(id);
-  $('grid').onclick = () => grid.layout('grid');
-  $('columns').onclick = () => grid.layout('columns');
+  const STATUS = {
+    ok: 'Jogando', loading: 'Carregando', login: 'Na tela de login', crashed: 'Parou (voltando)',
+    unresponsive: 'Travada', error: 'Erro ao carregar', off: 'Desligada',
+  };
+  document.querySelectorAll('#layouts button').forEach((b) => { b.onclick = () => grid.layout(b.dataset.l, state?.focus); });
+  document.querySelectorAll('#fps button').forEach((b) => { b.onclick = () => grid.fpsMode(b.dataset.m); });
+  $('unfocus').onclick = () => grid.layout('unfocus');
   $('reloadAll').onclick = () => grid.reload('all');
   $('support').onclick = () => grid.support();
   $('upd').onclick = () => grid.update();
   $('report').onclick = () => grid.toggleReport();
   $('metrics').onclick = () => grid.toggleReport();
   $('settings').onclick = () => grid.openSettings();
-  $('fps').onchange = (e) => grid.fpsMode(e.target.value);
-  $('fps').onkeydown = (e) => e.stopPropagation();
 
-  const STATUS = {
-    ok: 'Jogando', loading: 'Carregando', login: 'Na tela de login', crashed: 'Parou (recarregando)',
-    unresponsive: 'Travada', error: 'Erro ao carregar', off: 'Desligada',
-  };
+  const fmtRam = (mb) => (mb >= 1024 ? (mb / 1024).toFixed(1).replace('.', ',') + ' GB' : mb + ' MB');
+  function renderMetrics(m) {
+    if (m) $('metricsText').textContent = `${m.total.cpu}% · ${fmtRam(m.total.ram)}`;
+  }
 
   function renderUpdate(u) {
     const b = $('upd');
     if (!u) { b.hidden = true; return; }
     const v = 'v' + u.current;
     const map = {
-      unsupported: [v, 'Atualização automática só no AppImage (rodando do código-fonte).', ''],
-      idle: [v, 'Clique para procurar versão nova nas Releases do GitHub.', ''],
-      checking: ['Verificando…', 'Procurando versão nova no GitHub.', ''],
-      latest: [v + ' ✓', 'Você está na versão mais nova. Clique para verificar de novo.', ''],
-      available: ['⬆ Atualizar para v' + u.version, 'Versão nova disponível. Clique para baixar (o hash do arquivo é conferido).', 'hot'],
-      downloading: ['Baixando… ' + u.percent + '%', 'Baixando a versão nova das Releases do GitHub.', 'hot'],
-      ready: ['↻ Reiniciar e atualizar', 'v' + u.version + ' baixada. Clique para reiniciar o app já atualizado.', 'hot'],
-      error: [v + ' · Tentar de novo', 'Não deu para verificar: ' + (u.error || 'erro desconhecido'), 'err'],
+      unsupported: ['info', v, 'Atualização automática só no AppImage (rodando do código-fonte).', ''],
+      idle: ['update', v, 'Clique para procurar versão nova.', ''],
+      checking: ['reload', 'Verificando…', 'Procurando versão nova no GitHub.', ''],
+      latest: ['check', v, 'Você está na versão mais nova. Clique para verificar de novo.', ''],
+      available: ['update', 'Atualizar para v' + u.version, 'Versão nova disponível. Clique para baixar (o hash do arquivo é conferido).', 'hot'],
+      downloading: ['update', 'Baixando ' + u.percent + '%', 'Baixando a versão nova das Releases do GitHub.', 'hot'],
+      ready: ['reload', 'Reiniciar e atualizar', 'v' + u.version + ' baixada. Clique para reiniciar já atualizado.', 'hot'],
+      error: ['info', v, 'Não deu para verificar: ' + (u.error || 'erro desconhecido') + '. Clique para tentar de novo.', 'err'],
     };
-    const [text, title, cls] = map[u.status] || map.idle;
+    const [icon, text, title, cls] = map[u.status] || map.idle;
     b.hidden = false;
-    b.textContent = text;
-    b.title = u.error && u.status !== 'error' ? title + ' (último erro: ' + u.error + ')' : title;
-    b.className = 'upd ' + cls;
+    b.innerHTML = icons.svg(icon, 15);
+    const quiet = !cls && u.status !== 'checking'; // nada a fazer: só o ícone, versão no tooltip
+    if (!quiet) { const t = document.createElement('span'); t.textContent = text; b.append(t); }
+    b.title = (quiet ? v + ' · ' : '') + title;
+    b.className = 'chip upd ' + cls;
   }
 
-  const fmtRam = (mb) => (mb >= 1024 ? (mb / 1024).toFixed(1).replace('.', ',') + ' GB' : mb + ' MB');
-  function renderMetrics(m) {
-    if (!m) return;
-    $('metrics').textContent = `CPU ${m.total.cpu}% · RAM ${fmtRam(m.total.ram)}`;
+  function accChip(a, i) {
+    const s = state;
+    const el = document.createElement('div');
+    const focused = (s.layout === 'focus' || s.layout === 'spotlight') && s.focus === i;
+    el.className = 'acc' + (a.enabled ? '' : ' off') + (focused ? ' on' : '');
+    el.style.setProperty('--c', a.color);
+    el.title = `${a.name} · ${STATUS[a.status] || ''}\nClique: focar (Ctrl+${s.order.indexOf(i) + 1}) · Duplo clique: renomear · Botão direito: mais opções`;
+    const d = document.createElement('span'); d.className = 'dot ' + a.status;
+    const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = a.name;
+    el.append(d, nm);
+    if (s.ui.showShortcuts) { const k = document.createElement('kbd'); k.textContent = s.order.indexOf(i) + 1; el.append(k); }
+    const pw = document.createElement('button');
+    pw.className = 'ibtn pw';
+    pw.innerHTML = icons.svg('power', 14);
+    pw.title = a.enabled ? 'Desligar (o login fica salvo)' : 'Ligar';
+    pw.onclick = (e) => { e.stopPropagation(); grid.toggle(i); };
+    el.append(pw);
+    let t;
+    el.onclick = () => {
+      clearTimeout(t);
+      t = setTimeout(() => {
+        if (!a.enabled) return;
+        if (s.layout === 'focus' && s.focus === i) grid.layout('unfocus');
+        else grid.layout(s.layout === 'spotlight' ? 'spotlight' : 'focus', i);
+      }, 220);
+    };
+    el.oncontextmenu = (e) => { e.preventDefault(); grid.accountMenu(i); };
+    el.ondblclick = () => {
+      clearTimeout(t);
+      const inp = document.createElement('input');
+      inp.type = 'text'; inp.value = a.name; inp.maxLength = 30;
+      nm.replaceWith(inp); inp.focus(); inp.select();
+      let done = false;
+      const finish = (ok) => { if (done) return; done = true; if (ok) grid.rename(i, inp.value); else render(); };
+      inp.onclick = (e) => e.stopPropagation();
+      inp.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') finish(true); if (e.key === 'Escape') finish(false); };
+      inp.onblur = () => finish(true);
+    };
+    return el;
   }
 
   function render() {
     const s = state;
-    $('grid').classList.toggle('on', s.layout === 'grid');
-    $('columns').classList.toggle('on', s.layout === 'columns');
+    document.documentElement.style.setProperty('--accent', s.ui.accent);
+    document.body.classList.toggle('compact', !!s.ui.compactToolbar);
+    const base = s.layout === 'focus' ? s.lastLayout : s.layout;
+    document.querySelectorAll('#layouts button').forEach((b) => b.classList.toggle('on', b.dataset.l === base && s.layout !== 'focus'));
+    document.querySelectorAll('#fps button').forEach((b) => b.classList.toggle('on', b.dataset.m === s.fpsMode));
+    $('unfocus').hidden = s.layout !== 'focus';
     $('report').classList.toggle('on', s.reportOpen);
     const box = $('accs');
     box.innerHTML = '';
-    s.accounts.forEach((a, i) => {
-      const wrap = document.createElement('div');
-      wrap.className = 'acc' + (a.enabled ? '' : ' off');
-      const b = document.createElement('button');
-      b.className = 'name' + (s.layout === 'focus' && s.focus === i ? ' on' : '');
-      b.title = `${STATUS[a.status] || ''} · Clique: focar (Ctrl+${i + 1}) · Duplo clique: renomear`;
-      const d = document.createElement('span'); d.className = 'dot ' + a.status;
-      const k = document.createElement('span'); k.className = 'key'; k.textContent = 'Ctrl+' + (i + 1);
-      b.append(d, document.createTextNode(a.name), k);
-      let t;
-      b.onclick = () => { clearTimeout(t); t = setTimeout(() => a.enabled && grid.layout('focus', i), 220); };
-      b.ondblclick = () => {
-        clearTimeout(t);
-        const inp = document.createElement('input');
-        inp.value = a.name;
-        b.replaceWith(inp); inp.focus(); inp.select();
-        const done = (ok) => { if (ok) grid.rename(i, inp.value); else render(); };
-        inp.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') done(true); if (e.key === 'Escape') done(false); };
-        inp.onblur = () => done(true);
-      };
-      const p = document.createElement('button');
-      p.className = 'pw';
-      p.textContent = '⏻';
-      p.title = a.enabled ? 'Desligar esta conta (o login fica salvo)' : 'Ligar esta conta';
-      p.onclick = () => grid.toggle(i);
-      wrap.append(b, p);
-      box.append(wrap);
-    });
+    s.order.forEach((i) => box.append(accChip(s.accounts[i], i)));
     renderUpdate(s.update);
     renderMetrics(s.metrics);
-    $('fps').value = s.fpsMode;
   }
   grid.onState((s) => { state = s; render(); });
   grid.onMetrics(renderMetrics);

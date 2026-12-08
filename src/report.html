@@ -2,33 +2,33 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
 <title>Relatório · Pokeidle Grid</title>
+<link rel="stylesheet" href="ui/theme.css">
+<script src="ui/icons.js"></script>
 <style>
-  :root { color-scheme: dark; }
-  * { box-sizing: border-box; }
-  body { margin: 0; padding: 10px 12px; background: #1b1d22; color: #e6e6e6; font: 13px system-ui, sans-serif; }
-  h1 { font-size: 13px; margin: 0 0 8px; color: #ffcb3d; display: flex; justify-content: space-between; }
-  h1 small { color: #9aa3b2; font-weight: 400; }
+  body { padding: 10px 12px; }
+  h1 { font-size: 13px; margin: 0 0 8px; display: flex; align-items: center; gap: 8px; }
+  h1 img { width: 18px; height: 18px; border-radius: 4px; }
+  h1 small { margin-left: auto; color: var(--fg-3); font-weight: 400; }
   table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
   td, th { padding: 5px 4px; text-align: right; white-space: nowrap; }
-  th { color: #9aa3b2; font-weight: 500; font-size: 12px; border-bottom: 1px solid #2c2f36; }
+  th { color: var(--fg-3); font-weight: 500; font-size: 12px; border-bottom: 1px solid var(--line); }
   td:first-child, th:first-child { text-align: left; }
   tr.acc { cursor: pointer; }
-  tr.acc:hover td { background: #23262d; }
-  tr.app td { color: #9aa3b2; }
-  tr.total td { border-top: 1px solid #2c2f36; font-weight: 600; }
-  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #666; margin-right: 6px; }
-  .dot.ok { background: #3ecf6e; } .dot.loading { background: #e0c341; }
-  .dot.login { background: #e8913a; } .dot.crashed, .dot.unresponsive, .dot.error { background: #f05252; }
-  .st { color: #9aa3b2; font-size: 12px; text-align: left; }
-  .bar { height: 4px; background: #2c2f36; border-radius: 2px; margin-top: 3px; }
-  .bar i { display: block; height: 100%; background: #3a5bd9; border-radius: 2px; }
-  p.hint { color: #6b7280; font-size: 11px; margin: 10px 0 0; }
+  tr.acc td:first-child { border-left: 3px solid var(--c, var(--line)); padding-left: 7px; }
+  tr.acc:hover td { background: var(--bg-2); }
+  tr.app td { color: var(--fg-3); }
+  tr.total td { border-top: 1px solid var(--line); font-weight: 600; }
+  .dot { margin-right: 6px; vertical-align: 1px; }
+  .st { color: var(--fg-2); font-size: 12px; text-align: left; }
+  .bar { height: 3px; background: var(--bg-3); border-radius: 2px; margin-top: 4px; }
+  .bar i { display: block; height: 100%; background: var(--c, var(--accent)); border-radius: 2px; }
+  p.hint { color: var(--fg-3); font-size: 11px; margin: 10px 0 0; }
 </style>
 </head>
 <body>
-  <h1>Pokeidle Grid <small id="cores"></small></h1>
+  <h1><img src="ui/logo.svg" alt="">Pokeidle Grid <small id="cores"></small></h1>
   <table>
     <thead><tr><th>Conta</th><th class="st">Status</th><th>CPU</th><th>RAM</th></tr></thead>
     <tbody id="rows"></tbody>
@@ -49,9 +49,11 @@
     tb.innerHTML = '';
     if (!accounts.length) return;
     const max = Math.max(1, ...(metrics?.rows || []).map((r) => r.cpu));
-    accounts.forEach((a, i) => {
+    accounts.forEach((a) => {
+      const i = a.idx;
       const m = metrics?.rows[i] || { cpu: 0, ram: 0 };
       const tr = el('tr', 'acc');
+      tr.style.setProperty('--c', a.color || '');
       const name = el('td');
       name.append(el('span', 'dot ' + a.status), document.createTextNode(a.name));
       const bar = el('div', 'bar'); const fill = el('i'); fill.style.width = Math.round((m.cpu / max) * 100) + '%'; bar.append(fill);
@@ -71,7 +73,9 @@
       document.getElementById('cores').textContent = `${metrics.cores} núcleos`;
     }
   }
-  grid.onState((s) => { accounts = s.accounts; if (s.metrics) metrics = s.metrics; render(); });
+  grid.onState((s) => {
+    if (s.ui?.accent) document.documentElement.style.setProperty('--accent', s.ui.accent);
+    accounts = (s.order || s.accounts.map((_, i) => i)).map((i) => ({ ...s.accounts[i], idx: i })); if (s.metrics) metrics = s.metrics; render(); });
   grid.onMetrics((m) => { metrics = m; render(); });
 </script>
 </body>
