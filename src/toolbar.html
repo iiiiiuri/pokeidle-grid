@@ -28,6 +28,8 @@
   .sp { flex: 1; }
   .ext { font-size: 12px; color: #8fd18f; white-space: nowrap; }
   .ext.bad { color: #f0a35b; }
+  button.coffee { background: #ffdd00; color: #1b1d22; border-color: #e6c700; font-weight: 600; }
+  button.coffee:hover { background: #ffe74d; }
 </style>
 </head>
 <body>
@@ -37,11 +39,13 @@
   <span class="sp"></span>
   <span id="ext" class="ext"></span>
   <button id="reloadAll" title="Recarrega todas as contas ligadas">Recarregar todas</button>
+  <button id="support" class="coffee" title="Abre o Buy Me a Coffee no seu navegador. Opcional: o app é e continua gratuito.">☕ Ajude o desenvolvedor</button>
 <script>
   let state = null;
   const $ = (id) => document.getElementById(id);
   $('grid').onclick = () => grid.layout('grid');
   $('reloadAll').onclick = () => grid.reload('all');
+  $('support').onclick = () => grid.support();
 
   function render() {
     const s = state;

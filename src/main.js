@@ -8,6 +8,8 @@ const GAME_URL = 'https://pokeidle.io/app';
 const TOOLBAR_H = 40;
 const GAP = 2;
 const N = 4;
+// Link de apoio (vem do campo "funding" do package.json). Abre no navegador padrão.
+const SUPPORT_URL = require('../package.json').funding.url;
 
 // Extensões que tentamos importar do navegador do usuário (Chrome Web Store id -> nome).
 const EXTENSIONS = {
@@ -318,6 +320,7 @@ ipcMain.on('rename', (_e, idx, name) => {
   saveConfig();
   sendState();
 });
+ipcMain.on('support', () => shell.openExternal(SUPPORT_URL));
 ipcMain.on('toggle', (_e, idx) => {
   const a = config.accounts[idx];
   a.enabled = !a.enabled;
