@@ -466,12 +466,17 @@ function createAccountView(i) {
 }
 
 // Conta logada? Olha se a página está mostrando um campo de senha (tela de login).
+// Na tela de login = um campo de senha VISÍVEL. O pokeidle deixa o formulário de login escondido
+// na página o tempo todo, então só "existir" um campo de senha não quer dizer nada.
+const LOGIN_VISIBLE_JS = `[...document.querySelectorAll('input[type="password"]')].some((e) =>
+  e.checkVisibility ? e.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) : e.offsetParent !== null)`;
+
 async function checkAccount(i) {
   const wc = views[i]?.webContents;
   if (!wc || wc.isDestroyed() || !config.accounts[i].enabled) return;
   if (['crashed', 'unresponsive'].includes(runtime[i].status)) return;
   try {
-    const login = await wc.executeJavaScript('!!document.querySelector(\'input[type="password"]\')', true);
+    const login = await wc.executeJavaScript(LOGIN_VISIBLE_JS, true);
     setStatus(i, login ? 'login' : 'ok');
   } catch { /* página trocando */ }
 }
