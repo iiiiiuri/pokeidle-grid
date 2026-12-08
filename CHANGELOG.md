@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/iiiiiuri/pokeidle-grid/compare/v0.4.0...v0.5.0) (2026-12-08)
+
+
+### Novidades
+
+* ver e controlar as contas pelo celular via Tailscale ([#15](https://github.com/iiiiiuri/pokeidle-grid/issues/15)) ([c74b748](https://github.com/iiiiiuri/pokeidle-grid/commit/c74b7482fa9461330b92fc3893acb9d165831734))
+
 ## [0.4.0](https://github.com/iiiiiuri/pokeidle-grid/compare/v0.3.1...v0.4.0) (2026-12-08)
 
 
