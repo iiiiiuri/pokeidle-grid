@@ -35,8 +35,20 @@ Para usar o **/hunt**, instale a [/hunt for PokeIdle](https://chromewebstore.goo
 | Ligar/desligar conta (login continua salvo) | botão ⏻ |
 | Recarregar a conta | `F5` ou botão direito → Recarregar |
 | Atualizar o app | botão de versão na barra (fica verde quando tem versão nova) |
+| Economia de CPU/GPU | seletor ⚡/🍃/🔋 na barra |
 
 As contas continuam rodando quando estão escondidas ou fora de foco.
+
+### Economia de desempenho
+Um jogo idle não precisa redesenhar 60 vezes por segundo, e 4 contas a 60 FPS saturam uma placa de vídeo integrada. O seletor na barra escolhe:
+
+| Modo | Conta em foco | Outras contas |
+|---|---|---|
+| ⚡ Normal | 60 FPS | 60 FPS |
+| 🍃 Economia (padrão) | 30 FPS | 30 FPS, sem brilhos/estrelas em loop |
+| 🔋 Máx. economia | 15 FPS, sem brilhos | 5 FPS, sem brilhos |
+
+O jogo continua rodando igual: ele só desenha menos. Animações que terminam (transições, efeitos de uma vez) não são tocadas. Medido com 4 contas em grade num i5-1035G1 com Intel UHD: **Normal ~2,8 núcleos → Economia ~1,5 → Máx. economia ~1,3**. O código está em [`src/account-preload.js`](src/account-preload.js).
 
 ### Atualizações
 O app procura versão nova nas [Releases](https://github.com/iiiiiuri/pokeidle-grid/releases) ao abrir e a cada 6 horas. Quando acha, o botão de versão fica verde: **⬆ Atualizar para vX** baixa, e **↻ Reiniciar e atualizar** troca o AppImage pela versão nova. Nada é baixado ou instalado sem o seu clique. (Funciona no AppImage; rodando do código, use `git pull`.)
@@ -53,6 +65,7 @@ Este projeto existe para ser fácil de conferir. Sem letra miúda:
 - Copia a extensão /hunt **do seu próprio navegador** para `~/.config/Pokeidle Grid/extensions/` e carrega em cada conta. A extensão não vem dentro do app e não é baixada da internet por ele.
 - Abre links para fora do jogo no seu navegador padrão.
 - Procura atualizações só nas Releases deste repositório no GitHub (usando o [electron-updater](https://www.electron.build/auto-update)). Baixa e instala apenas quando você clica, e confere o hash SHA-512 do arquivo antes de instalar. O código está em [`src/updater.js`](src/updater.js).
+- No modo economia, limita o `requestAnimationFrame` da página e pausa animações CSS decorativas em loop. Não lê nem altera mais nada do jogo.
 - Remove a palavra `Electron` do user agent, para o site tratar o app como um Chrome comum.
 
 **O que o app não faz**

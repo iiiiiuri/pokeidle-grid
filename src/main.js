@@ -9,6 +9,14 @@ const GAME_URL = 'https://pokeidle.io/app';
 const TOOLBAR_H = 40;
 const GAP = 2;
 const N = 4;
+
+// Modos de economia, para a conta ativa (com o foco) e para as outras.
+// fps: limite de quadros por segundo (0 = sem limite). pauseLoops: pausa animações decorativas em loop.
+const FPS_MODES = {
+  normal: { active: { fps: 0, pauseLoops: false }, other: { fps: 0, pauseLoops: false } },
+  economia: { active: { fps: 30, pauseLoops: false }, other: { fps: 30, pauseLoops: true } },
+  maxima: { active: { fps: 15, pauseLoops: true }, other: { fps: 5, pauseLoops: true } },
+};
 // Link de apoio (vem do campo "funding" do package.json). Abre no navegador padrão.
 const SUPPORT_URL = require('../package.json').funding.url;
 
@@ -24,6 +32,7 @@ function loadConfig() {
     accounts: Array.from({ length: N }, (_, i) => ({ name: `Pokeidle${i + 1}`, enabled: true })),
     layout: 'grid',
     focus: 0,
+    fpsMode: 'economia',
     bounds: { width: 1600, height: 960 },
   };
   try {
@@ -129,6 +138,20 @@ let win, toolbar;
 const views = [];
 let extStatus = [];
 let updater = null;
+let activeIdx = 0; // conta com o foco do teclado (ou a conta focada no modo foco)
+
+function fpsFor(i) {
+  const m = FPS_MODES[config.fpsMode] || FPS_MODES.normal;
+  return i === activeIdx ? m.active : m.other;
+}
+function applyFps() {
+  views.forEach((v, i) => v && !v.webContents.isDestroyed() && v.webContents.send('fps', fpsFor(i)));
+}
+function setActive(i) {
+  if (activeIdx === i) return;
+  activeIdx = i;
+  applyFps();
+}
 
 function chromeLikeUA() {
   return session.defaultSession.getUserAgent()
@@ -175,12 +198,14 @@ function sendState() {
     focus: config.focus,
     extensions: extStatus,
     update: updater ? updater.state() : null,
+    fpsMode: config.fpsMode,
   });
 }
 
 function setLayout(mode, idx) {
   config.layout = mode;
   if (typeof idx === 'number') config.focus = idx;
+  if (mode === 'focus') setActive(config.focus);
   saveConfig();
   layout();
   sendState();
@@ -213,6 +238,7 @@ async function createAccountView(i, exts, ua) {
   const v = new WebContentsView({
     webPreferences: {
       session: ses,
+      preload: path.join(__dirname, 'account-preload.js'),
       backgroundThrottling: false, // o jogo continua rodando com a conta escondida ou fora de foco
       contextIsolation: true,
       sandbox: true,
@@ -221,6 +247,7 @@ async function createAccountView(i, exts, ua) {
   v.setBackgroundColor('#111');
   const wc = v.webContents;
   wc.on('before-input-event', (e, input) => handleShortcut(e, input, i));
+  wc.on('focus', () => setActive(i));
   // Links para fora do jogo abrem no navegador padrão; janelas do próprio jogo ficam na conta.
   wc.setWindowOpenHandler(({ url }) => {
     if (/^https:\/\/([^/]+\.)?pokeidle\.io\//.test(url)) {
@@ -322,6 +349,17 @@ ipcMain.on('rename', (_e, idx, name) => {
   name = String(name).trim().slice(0, 30);
   if (name) config.accounts[idx].name = name;
   saveConfig();
+  sendState();
+});
+ipcMain.on('fps-get', (e) => {
+  const i = views.findIndex((v) => v && v.webContents === e.sender);
+  e.returnValue = i >= 0 ? fpsFor(i) : FPS_MODES.normal.active;
+});
+ipcMain.on('fps-mode', (_e, mode) => {
+  if (!FPS_MODES[mode]) return;
+  config.fpsMode = mode;
+  saveConfig();
+  applyFps();
   sendState();
 });
 ipcMain.on('update', () => updater?.action());
