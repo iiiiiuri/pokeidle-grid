@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.6.0](https://github.com/iiiiiuri/pokeidle-grid/compare/v0.5.0...v0.6.0) (2026-12-08)
+
+
+### Novidades
+
+* cabeçalho em cada conta com status, CPU/RAM, zoom e botões ([4cd0313](https://github.com/iiiiiuri/pokeidle-grid/commit/4cd03133d49ba9a410b2a1bcf1758bc8a21121fc))
+* configurações reorganizadas em seções ([4cd0313](https://github.com/iiiiiuri/pokeidle-grid/commit/4cd03133d49ba9a410b2a1bcf1758bc8a21121fc))
+* cor, zoom e ordem por conta ([4cd0313](https://github.com/iiiiiuri/pokeidle-grid/commit/4cd03133d49ba9a410b2a1bcf1758bc8a21121fc))
+* ícones e tema novos, cor de destaque e barra compacta ([4cd0313](https://github.com/iiiiiuri/pokeidle-grid/commit/4cd03133d49ba9a410b2a1bcf1758bc8a21121fc))
+* layouts em linhas e destaque, e Esc para sair do foco ([4cd0313](https://github.com/iiiiiuri/pokeidle-grid/commit/4cd03133d49ba9a410b2a1bcf1758bc8a21121fc))
+
+
+### Correções
+
+* ícone do app no menu e na barra de tarefas do Linux ([4cd0313](https://github.com/iiiiiuri/pokeidle-grid/commit/4cd03133d49ba9a410b2a1bcf1758bc8a21121fc))
+
 ## [0.5.0](https://github.com/iiiiiuri/pokeidle-grid/compare/v0.4.0...v0.5.0) (2026-12-08)
 
 
