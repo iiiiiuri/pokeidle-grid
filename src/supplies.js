@@ -4,6 +4,8 @@
 // Nada é enviado ao jogo e nada é clicado; o aviso é só para você fazer a manutenção à mão.
 // Sem a /hunt na conta, esses avisos ficam desligados (o resto do app funciona igual).
 
+const { SNAPSHOT_PART } = require('./streams');
+
 // Roda na página da conta. Na primeira vez, assina os eventos da /hunt (o último welcome e o último
 // estado ficam guardados por ela, então chegam na hora); depois só devolve um resumo pequeno.
 const SNAPSHOT_JS = `(() => {
@@ -37,7 +39,7 @@ const SNAPSHOT_JS = `(() => {
     },
     huntSlug: eu.huntSlug || null,
     noCentro: !!eu.noCentro,
-    emOutroLugar: !!(eu.safari?.dentro || eu.torre || eu.casa?.dentro),
+    emOutroLugar: !!(eu.safari?.dentro || eu.torre || eu.casa?.dentro),${SNAPSHOT_PART}
   };
 })()`;
 

@@ -33,7 +33,7 @@ async function sendDiscord(webhook, text) {
 
 // Publica em JSON (aceita acentos e emoji no título, o que os cabeçalhos HTTP não aceitam).
 // priority: 1 (mínima) … 5 (urgente). tags viram emoji no celular (ex.: "warning").
-async function sendNtfy(n, { title, text, priority = 3, tags = [] }) {
+async function sendNtfy(n, { title, text, priority = 3, tags = [], click }) {
   const server = String(n?.server || '').trim().replace(/\/+$/, '');
   const topic = String(n?.topic || '').trim();
   if (!validServer(server)) throw new Error('Servidor do ntfy inválido (use https://)');
@@ -43,7 +43,7 @@ async function sendNtfy(n, { title, text, priority = 3, tags = [] }) {
   const res = await net.fetch(server, {
     method: 'POST',
     headers,
-    body: JSON.stringify({ topic, title: String(title).slice(0, 200), message: String(text).slice(0, 3500), priority, tags }),
+    body: JSON.stringify({ topic, title: String(title).slice(0, 200), message: String(text).slice(0, 3500), priority, tags, ...(click ? { click } : {}) }),
   });
   if (!res.ok) {
     const why = res.status === 401 || res.status === 403 ? ' (precisa de token para esse tópico)' : res.status === 429 ? ' (limite de mensagens, tente mais tarde)' : '';
@@ -70,7 +70,7 @@ function notify(config, key, text, opts = {}) {
     sendDiscord(n.discordWebhook, `🟨 **${title}** · ${text}`).catch((e) => console.error('Discord:', e.message));
   }
   if (n.ntfy?.enabled && n.ntfy.topic) {
-    sendNtfy(n.ntfy, { title, text, priority: opts.priority, tags: opts.tags }).catch((e) => console.error('ntfy:', e.message));
+    sendNtfy(n.ntfy, { title, text, priority: opts.priority, tags: opts.tags, click: opts.click }).catch((e) => console.error('ntfy:', e.message));
   }
   return true;
 }

@@ -19,11 +19,16 @@
   .zoom span { min-width: 34px; text-align: center; cursor: pointer; border-radius: 5px; padding: 2px 0; }
   .zoom span:hover { background: var(--bg-3); color: var(--fg); }
   .key { color: var(--fg-3); font-size: 11px; }
+  .bn { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 6px; border-radius: 6px; border: 0; font: inherit; font-size: 11.5px; white-space: nowrap; cursor: default; background: var(--bg-3); color: var(--fg-2); flex: 0 0 auto; }
+  .bn.on { background: color-mix(in srgb, #9146ff 22%, transparent); color: #e3d5ff; }
+  .bn.live { background: color-mix(in srgb, #ff4d4d 18%, transparent); color: #ffb3b3; cursor: pointer; }
+  .bn.live::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #ff4d4d; }
   body.active .name { color: #fff; }
   body.active { background: color-mix(in srgb, var(--c, var(--accent)) 10%, var(--bg-1)); }
   @media (max-width: 560px) { .key { display: none; } }
   @media (max-width: 500px) { .zoom { display: none; } }
   @media (max-width: 400px) { .meta { display: none; } }
+  @media (max-width: 340px) { .bn { display: none; } }
   @media (max-width: 300px) { .st { display: none; } }
 </style>
 </head>
@@ -32,6 +37,7 @@
   <span class="dot" id="dot"></span>
   <span class="name" id="name" title="Duplo clique para focar"></span>
   <span class="st" id="st"></span>
+  <button class="bn" id="bn" hidden></button>
   <span class="sp"></span>
   <span class="meta" id="meta"></span>
   <span class="zoom" title="Zoom da conta (Ctrl + / Ctrl - / Ctrl 0)">
@@ -63,6 +69,37 @@
   $('name').ondblclick = $('focus').onclick;
   document.body.oncontextmenu = (e) => { e.preventDefault(); grid.accountMenu(i); };
 
+  const PLAT = { twitch: 'Twitch', kick: 'Kick' };
+  const tempo = (ms) => { const m = Math.max(0, Math.round(ms / 60000)); return m < 60 ? `${m}min` : `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, '0') : ''}`; };
+  // Bônus da Twitch/Kick desta conta: o que está ativo (e até quando) ou a live oficial no ar.
+  function renderBonus(a) {
+    const b = $('bn');
+    const st = a.status === 'ok' ? a.streams : null;
+    const plats = st ? Object.entries(st).filter(([, p]) => p) : [];
+    const ativos = plats.flatMap(([pl, p]) => p.ativos.map((x) => ({ ...x, pl, pct: p.pct }))).sort((x, y) => x.ate - y.ate);
+    const live = plats.flatMap(([pl, p]) => (p.vinculado ? p.aoVivo.map((o) => ({ ...o, pl })) : []));
+    const semVinculo = plats.filter(([, p]) => !p.vinculado).map(([pl]) => PLAT[pl]);
+    b.onclick = null;
+    if (ativos.length) {
+      const now = Date.now();
+      const curto = { xp: 'XP', captura: 'Captura', shiny: 'Shiny' };
+      b.className = 'bn on';
+      b.innerHTML = icons.svg('gift', 13);
+      b.append(ativos.slice(0, 2).map((x) => `${curto[x.tipo] || x.tipo} ${tempo(x.ate - now)}`).join(' · ') + (ativos.length > 2 ? ` +${ativos.length - 2}` : ''));
+      b.title = 'Bônus ativos:\n' + ativos.map((x) => `${x.nome} +${x.pct}% (${PLAT[x.pl]}): acaba em ${tempo(x.ate - now)}`).join('\n');
+      b.hidden = false;
+    } else if (live.length) {
+      b.className = 'bn live';
+      b.textContent = 'live no ar';
+      b.title = `${live.map((o) => `${o.nome} (${PLAT[o.pl]})`).join(', ')} ao vivo. Clique para abrir no navegador e resgatar o bônus com a conta vinculada.`;
+      b.onclick = () => grid.openStream(live[0].pl, live[0].id);
+      b.hidden = false;
+    } else {
+      b.hidden = true;
+    }
+    if (semVinculo.length && !b.hidden) b.title += `\nSem vínculo: ${semVinculo.join(', ')}.`;
+  }
+
   function render() {
     const a = s.accounts[i];
     document.documentElement.style.setProperty('--accent', s.ui.accent);
@@ -79,6 +116,7 @@
     else if (low.length) [txt, cls] = [low.map((k) => NOMES[k]).join(', ') + ' acabando', 'warn'];
     $('st').textContent = txt;
     $('st').className = 'st ' + cls;
+    renderBonus(a);
     $('st').title = out.length || low.length ? 'Reponha na Loja do jogo. O aviso vai para o computador/celular conforme as configurações.' : '';
     $('zval').textContent = Math.round((a.zoom || 1) * 100) + '%';
     $('key').textContent = s.ui.showShortcuts ? `Ctrl+${s.order.indexOf(i) + 1}` : '';
@@ -88,6 +126,7 @@
     document.body.classList.toggle('active', focused || (s.layout === 'spotlight' && s.focus === i));
   }
   grid.onState((st) => { s = st; render(); });
+  setInterval(() => s && render(), 30000); // o tempo que falta do bônus
   grid.onMetrics((m) => {
     const r = m?.rows?.[i];
     $('meta').textContent = r && s?.accounts[i]?.enabled ? `${r.cpu}% · ${fmtRam(r.ram)}` : '';
