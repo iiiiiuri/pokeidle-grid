@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/iiiiiuri/pokeidle-grid/compare/v0.1.0...v0.2.0) (2026-12-08)
+
+
+### Novidades
+
+* botão de atualização que detecta e instala versões novas ([#7](https://github.com/iiiiiuri/pokeidle-grid/issues/7)) ([2ab6c7d](https://github.com/iiiiiuri/pokeidle-grid/commit/2ab6c7d10bfec859c1cadefac5d0a321f8787401))
+
 ## 0.1.0 (2026-12-08)
 
 
