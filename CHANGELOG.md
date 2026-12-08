@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.2](https://github.com/iiiiiuri/pokeidle-grid/compare/v0.8.1...v0.8.2) (2026-12-08)
+
+
+### Correções
+
+* aviso falso de poções acabando com poções na bolsa ([#25](https://github.com/iiiiiuri/pokeidle-grid/issues/25)) ([9af7dd6](https://github.com/iiiiiuri/pokeidle-grid/commit/9af7dd65c88bd795368fa3c7cf9dea44b8c453c5))
+
 ## [0.8.1](https://github.com/iiiiiuri/pokeidle-grid/compare/v0.8.0...v0.8.1) (2026-12-08)
 
 
