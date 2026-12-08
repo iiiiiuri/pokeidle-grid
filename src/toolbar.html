@@ -29,6 +29,10 @@
   .ext { font-size: 12px; color: #8fd18f; white-space: nowrap; }
   .ext.bad { color: #f0a35b; }
   button.coffee { background: #ffdd00; color: #1b1d22; border-color: #e6c700; font-weight: 600; }
+  button.upd { color: #9aa3b2; }
+  button.upd.hot { background: #1f7a3d; border-color: #2a9a50; color: #fff; font-weight: 600; }
+  button.upd.hot:hover { background: #23904a; }
+  button.upd.err { color: #f0a35b; }
   button.coffee:hover { background: #ffe74d; }
 </style>
 </head>
@@ -38,6 +42,7 @@
   <div id="accs" style="display:flex;gap:6px"></div>
   <span class="sp"></span>
   <span id="ext" class="ext"></span>
+  <button id="upd" class="upd"></button>
   <button id="reloadAll" title="Recarrega todas as contas ligadas">Recarregar todas</button>
   <button id="support" class="coffee" title="Abre o Buy Me a Coffee no seu navegador. Opcional: o app é e continua gratuito.">☕ Ajude o desenvolvedor</button>
 <script>
@@ -46,6 +51,28 @@
   $('grid').onclick = () => grid.layout('grid');
   $('reloadAll').onclick = () => grid.reload('all');
   $('support').onclick = () => grid.support();
+  $('upd').onclick = () => grid.update();
+
+  function renderUpdate(u) {
+    const b = $('upd');
+    if (!u) { b.hidden = true; return; }
+    const v = 'v' + u.current;
+    const map = {
+      unsupported: [v, 'Atualização automática só no AppImage (rodando do código-fonte).', ''],
+      idle: [v + ' · Verificar atualizações', 'Procura versão nova nas Releases do GitHub.', ''],
+      checking: ['Verificando…', 'Procurando versão nova no GitHub.', ''],
+      latest: [v + ' · Atualizado ✓', 'Você está na versão mais nova. Clique para verificar de novo.', ''],
+      available: ['⬆ Atualizar para v' + u.version, 'Versão nova disponível. Clique para baixar (o hash do arquivo é conferido).', 'hot'],
+      downloading: ['Baixando… ' + u.percent + '%', 'Baixando a versão nova das Releases do GitHub.', 'hot'],
+      ready: ['↻ Reiniciar e atualizar', 'v' + u.version + ' baixada. Clique para reiniciar o app já atualizado.', 'hot'],
+      error: [v + ' · Tentar de novo', 'Não deu para verificar: ' + (u.error || 'erro desconhecido'), 'err'],
+    };
+    const [text, title, cls] = map[u.status] || map.idle;
+    b.hidden = false;
+    b.textContent = text;
+    b.title = u.error && u.status !== 'error' ? title + ' (último erro: ' + u.error + ')' : title;
+    b.className = 'upd ' + cls;
+  }
 
   function render() {
     const s = state;
@@ -89,7 +116,7 @@
       + (bad.length ? '  ⚠ ' + bad.map((e) => `${e.name} não encontrada`).join(', ') : '');
     ext.title = bad.length ? 'Instale a extensão no Chrome e reabra o Pokeidle Grid: ela é copiada automaticamente.' : '';
   }
-  grid.onState((s) => { state = s; render(); });
+  grid.onState((s) => { state = s; render(); renderUpdate(s.update); });
 </script>
 </body>
 </html>

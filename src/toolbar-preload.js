@@ -7,4 +7,5 @@ contextBridge.exposeInMainWorld('grid', {
   rename: (idx, name) => ipcRenderer.send('rename', idx, name),
   toggle: (idx) => ipcRenderer.send('toggle', idx),
   support: () => ipcRenderer.send('support'),
+  update: () => ipcRenderer.send('update'),
 });

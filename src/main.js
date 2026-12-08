@@ -3,6 +3,7 @@ const { app, BaseWindow, WebContentsView, session, ipcMain, shell, Menu } = requ
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
+const { createUpdater } = require('./updater');
 
 const GAME_URL = 'https://pokeidle.io/app';
 const TOOLBAR_H = 40;
@@ -127,6 +128,7 @@ async function loadExtensionsInto(ses, exts) {
 let win, toolbar;
 const views = [];
 let extStatus = [];
+let updater = null;
 
 function chromeLikeUA() {
   return session.defaultSession.getUserAgent()
@@ -172,6 +174,7 @@ function sendState() {
     layout: config.layout,
     focus: config.focus,
     extensions: extStatus,
+    update: updater ? updater.state() : null,
   });
 }
 
@@ -274,6 +277,7 @@ async function createWindow() {
   for (let i = 0; i < N; i++) loaded = await createAccountView(i, exts, ua);
   extStatus = exts.map((e) => ({ name: e.name, version: e.version, ok: loaded.includes(e.name) }));
 
+  updater = createUpdater(sendState);
   layout();
   sendState();
   win.on('resize', layout);
@@ -320,6 +324,7 @@ ipcMain.on('rename', (_e, idx, name) => {
   saveConfig();
   sendState();
 });
+ipcMain.on('update', () => updater?.action());
 ipcMain.on('support', () => shell.openExternal(SUPPORT_URL));
 ipcMain.on('toggle', (_e, idx) => {
   const a = config.accounts[idx];
