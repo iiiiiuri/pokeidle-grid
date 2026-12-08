@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/iiiiiuri/pokeidle-grid/compare/v0.2.0...v0.3.0) (2026-12-08)
+
+
+### Novidades
+
+* modo economia com limite de FPS e pausa de animações decorativas ([#9](https://github.com/iiiiiuri/pokeidle-grid/issues/9)) ([e10ad35](https://github.com/iiiiiuri/pokeidle-grid/commit/e10ad353afd813f9c1807c66e84a20a1c7885649))
+
 ## [0.2.0](https://github.com/iiiiiuri/pokeidle-grid/compare/v0.1.0...v0.2.0) (2026-12-08)
 
 
