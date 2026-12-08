@@ -1,0 +1,45 @@
+{
+  "name": "pokeidle-grid",
+  "productName": "Pokeidle Grid",
+  "version": "0.0.0",
+  "description": "Até 4 contas do pokeidle.io lado a lado no Linux, cada uma isolada, com a extensão /hunt. Código aberto, sem automação, sem telemetria.",
+  "author": {
+    "name": "iiiiiuri",
+    "url": "https://github.com/iiiiiuri"
+  },
+  "homepage": "https://github.com/iiiiiuri/pokeidle-grid",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/iiiiiuri/pokeidle-grid.git"
+  },
+  "funding": {
+    "type": "buymeacoffee",
+    "url": "https://buymeacoffee.com/iiiiiuri"
+  },
+  "license": "MIT",
+  "main": "src/main.js",
+  "desktopName": "pokeidle-grid.desktop",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --linux AppImage",
+    "check": "node --check src/main.js && node --check src/toolbar-preload.js"
+  },
+  "devDependencies": {
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "local.pokeidle.grid",
+    "productName": "Pokeidle Grid",
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "linux": {
+      "target": "AppImage",
+      "category": "Game",
+      "icon": "src/icon.png"
+    },
+    "artifactName": "pokeidle-grid-${version}-${arch}.${ext}"
+  }
+}

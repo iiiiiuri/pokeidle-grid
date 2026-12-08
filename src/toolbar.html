@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; height: 40px; display: flex; align-items: center; gap: 6px; padding: 0 8px;
+    background: #1b1d22; color: #e6e6e6; font: 13px system-ui, sans-serif; user-select: none;
+    border-bottom: 1px solid #2c2f36; overflow: hidden;
+  }
+  .brand { font-weight: 600; margin-right: 6px; color: #ffcb3d; white-space: nowrap; }
+  button {
+    background: #2a2d35; color: inherit; border: 1px solid #383c45; border-radius: 6px;
+    height: 28px; padding: 0 10px; font: inherit; cursor: pointer; white-space: nowrap;
+  }
+  button:hover { background: #343844; }
+  button.on { background: #3a5bd9; border-color: #4b6cf0; }
+  .acc { display: flex; align-items: center; gap: 0; }
+  .acc button.name { border-radius: 6px 0 0 6px; }
+  .acc button.pw { border-radius: 0 6px 6px 0; border-left: 0; padding: 0 7px; color: #9aa; }
+  .acc.off button.name { opacity: .45; text-decoration: line-through; }
+  .acc.off button.pw { color: #f66; }
+  .key { opacity: .55; font-size: 11px; margin-left: 4px; }
+  input { height: 28px; width: 120px; background: #111; color: #fff; border: 1px solid #4b6cf0; border-radius: 6px; padding: 0 6px; font: inherit; }
+  .sp { flex: 1; }
+  .ext { font-size: 12px; color: #8fd18f; white-space: nowrap; }
+  .ext.bad { color: #f0a35b; }
+</style>
+</head>
+<body>
+  <span class="brand">Pokeidle Grid</span>
+  <button id="grid" title="Ctrl+G">Grade <span class="key">Ctrl+G</span></button>
+  <div id="accs" style="display:flex;gap:6px"></div>
+  <span class="sp"></span>
+  <span id="ext" class="ext"></span>
+  <button id="reloadAll" title="Recarrega todas as contas ligadas">Recarregar todas</button>
+<script>
+  let state = null;
+  const $ = (id) => document.getElementById(id);
+  $('grid').onclick = () => grid.layout('grid');
+  $('reloadAll').onclick = () => grid.reload('all');
+
+  function render() {
+    const s = state;
+    $('grid').classList.toggle('on', s.layout === 'grid');
+    const box = $('accs');
+    box.innerHTML = '';
+    s.accounts.forEach((a, i) => {
+      const wrap = document.createElement('div');
+      wrap.className = 'acc' + (a.enabled ? '' : ' off');
+      const b = document.createElement('button');
+      b.className = 'name' + (s.layout === 'focus' && s.focus === i ? ' on' : '');
+      b.title = 'Clique: focar esta conta · Duplo clique: renomear';
+      b.innerHTML = '';
+      b.append(document.createTextNode(a.name));
+      const k = document.createElement('span'); k.className = 'key'; k.textContent = 'Ctrl+' + (i + 1);
+      b.append(k);
+      let t;
+      b.onclick = () => { clearTimeout(t); t = setTimeout(() => a.enabled && grid.layout('focus', i), 220); };
+      b.ondblclick = () => {
+        clearTimeout(t);
+        const inp = document.createElement('input');
+        inp.value = a.name;
+        b.replaceWith(inp); inp.focus(); inp.select();
+        const done = (ok) => { if (ok) grid.rename(i, inp.value); else render(); };
+        inp.onkeydown = (e) => { if (e.key === 'Enter') done(true); if (e.key === 'Escape') done(false); };
+        inp.onblur = () => done(true);
+      };
+      const p = document.createElement('button');
+      p.className = 'pw';
+      p.textContent = '⏻';
+      p.title = a.enabled ? 'Desligar esta conta (o login fica salvo)' : 'Ligar esta conta';
+      p.onclick = () => grid.toggle(i);
+      wrap.append(b, p);
+      box.append(wrap);
+    });
+    const ext = $('ext');
+    const ok = s.extensions.filter((e) => e.ok);
+    const bad = s.extensions.filter((e) => !e.ok);
+    ext.className = 'ext' + (bad.length ? ' bad' : '');
+    ext.textContent = ok.map((e) => `✓ ${e.name} ${e.version}`).join('  ')
+      + (bad.length ? '  ⚠ ' + bad.map((e) => `${e.name} não encontrada`).join(', ') : '');
+    ext.title = bad.length ? 'Instale a extensão no Chrome e reabra o Pokeidle Grid: ela é copiada automaticamente.' : '';
+  }
+  grid.onState((s) => { state = s; render(); });
+</script>
+</body>
+</html>
