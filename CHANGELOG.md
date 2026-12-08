@@ -1,0 +1,14 @@
+# Changelog
+
+## 0.1.0 (2026-12-08)
+
+
+### Novidades
+
+* botão "Ajude o desenvolvedor" na barra do app ([#2](https://github.com/iiiiiuri/pokeidle-grid/issues/2)) ([ebb57fb](https://github.com/iiiiiuri/pokeidle-grid/commit/ebb57fb8554c4f649b15d4df0faf97d2eb9b3c9b))
+* grade com até 4 contas isoladas e /hunt em cada uma ([#1](https://github.com/iiiiiuri/pokeidle-grid/issues/1)) ([a523cd3](https://github.com/iiiiiuri/pokeidle-grid/commit/a523cd31cfef0da2a11afdfbfa495fe013a27912))
+
+
+### Documentação
+
+* marca, README com transparência e política de segurança ([#3](https://github.com/iiiiiuri/pokeidle-grid/issues/3)) ([012c806](https://github.com/iiiiiuri/pokeidle-grid/commit/012c8060a425977e7ebd40c8bd6953b480682a82))

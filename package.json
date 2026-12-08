@@ -1,7 +1,7 @@
 {
   "name": "pokeidle-grid",
   "productName": "Pokeidle Grid",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Até 4 contas do pokeidle.io lado a lado no Linux, cada uma isolada, com a extensão /hunt. Código aberto, sem automação, sem telemetria.",
   "author": {
     "name": "iiiiiuri",
