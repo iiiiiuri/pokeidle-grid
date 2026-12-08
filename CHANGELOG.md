@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.4.0](https://github.com/iiiiiuri/pokeidle-grid/compare/v0.3.1...v0.4.0) (2026-12-08)
+
+
+### Novidades
+
+* avisos no computador e no Discord quando uma conta para ([cff51b2](https://github.com/iiiiiuri/pokeidle-grid/commit/cff51b223baded9e643876c8e336be5278140e3b))
+* bandeja, impedir suspensão, abrir com o sistema e recarregar contas de tempos em tempos ([cff51b2](https://github.com/iiiiiuri/pokeidle-grid/commit/cff51b223baded9e643876c8e336be5278140e3b))
+* endereço e extensões escolhidos por conta, com download da Chrome Web Store ([cff51b2](https://github.com/iiiiiuri/pokeidle-grid/commit/cff51b223baded9e643876c8e336be5278140e3b))
+* layout em colunas (Ctrl+L) ([cff51b2](https://github.com/iiiiiuri/pokeidle-grid/commit/cff51b223baded9e643876c8e336be5278140e3b))
+* modo leve para contas fora da tela (1 FPS, sem animações e sem som) ([cff51b2](https://github.com/iiiiiuri/pokeidle-grid/commit/cff51b223baded9e643876c8e336be5278140e3b))
+* monitor de CPU e RAM por conta e relatório flutuante ([cff51b2](https://github.com/iiiiiuri/pokeidle-grid/commit/cff51b223baded9e643876c8e336be5278140e3b))
+
+
+### Correções
+
+* /hunt baixado da Chrome Web Store quando não está no navegador ([cff51b2](https://github.com/iiiiiuri/pokeidle-grid/commit/cff51b223baded9e643876c8e336be5278140e3b))
+
 ## [0.3.1](https://github.com/iiiiiuri/pokeidle-grid/compare/v0.3.0...v0.3.1) (2026-12-08)
 
 
