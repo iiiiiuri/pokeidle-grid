@@ -1,6 +1,6 @@
 // Pokeidle Grid — até 4 contas de jogos idle de navegador numa janela só, cada uma com sessão isolada.
 const {
-  app, BaseWindow, BrowserWindow, WebContentsView, session, ipcMain, shell, Menu, screen,
+  app, BaseWindow, BrowserWindow, WebContentsView, session, ipcMain, shell, Menu, screen, net,
 } = require('electron');
 const path = require('path');
 const fs = require('fs');
@@ -8,7 +8,8 @@ const { createUpdater } = require('./updater');
 const extensions = require('./extensions');
 const monitor = require('./monitor');
 const system = require('./system');
-const { notify, sendDiscord, validWebhook } = require('./notify');
+const { notify, sendDiscord, sendNtfy, validWebhook, validTopic, validServer } = require('./notify');
+const supplies = require('./supplies');
 const { createRemote, newPassword } = require('./remote');
 const QRCode = require('qrcode');
 
@@ -56,7 +57,11 @@ function defaults() {
     lite: true,
     bounds: { width: 1600, height: 960 },
     system: { closeToTray: false, preventSleep: false, autoReloadMin: 0 },
-    notify: { desktop: true, discordWebhook: '', accountDown: true },
+    notify: {
+      desktop: true, discordWebhook: '', accountDown: true,
+      supplies: true, lowBalls: 100, lowItems: 10, internet: true,
+      ntfy: { enabled: false, server: 'https://ntfy.sh', topic: '', token: '' },
+    },
     report: { open: false, bounds: null },
     remote: { enabled: false, port: 7420, password: '' },
   };
@@ -70,7 +75,7 @@ function loadConfig() {
     ...def,
     ...c,
     system: { ...def.system, ...c.system },
-    notify: { ...def.notify, ...c.notify },
+    notify: { ...def.notify, ...c.notify, ntfy: { ...def.notify.ntfy, ...c.notify?.ntfy } },
     report: { ...def.report, ...c.report },
     remote: { ...def.remote, ...c.remote },
     ui: { ...def.ui, ...c.ui },
@@ -101,7 +106,7 @@ let quitting = false;
 const views = [];
 const headers = []; // cabeçalho em cima de cada conta (nome, status, botões)
 const loadedExt = Array.from({ length: N }, () => new Map()); // id da biblioteca -> id no Electron
-const runtime = Array.from({ length: N }, () => ({ status: 'off', lastReload: Date.now(), since: Date.now() }));
+const runtime = Array.from({ length: N }, () => ({ status: 'off', lastReload: Date.now(), since: Date.now(), watch: new supplies.Watcher() }));
 let updater = null;
 let activeIdx = 0; // conta com o foco do teclado (ou a conta focada no modo foco)
 let lastMetrics = null;
@@ -275,7 +280,7 @@ function setLayout(mode, idx) {
 
 function publicState() {
   return {
-    accounts: config.accounts.map((a, i) => ({ ...a, status: runtime[i].status })),
+    accounts: config.accounts.map((a, i) => ({ ...a, status: runtime[i].status, supplies: runtime[i].watch.summary() })),
     layout: config.layout,
     lastLayout: config.lastLayout,
     focus: config.focus,
@@ -329,10 +334,11 @@ function setStatus(i, status) {
   r.since = Date.now();
   const name = config.accounts[i].name;
   if (config.notify.accountDown) {
-    if (status === 'crashed') notify(config, `crash${i}`, `⚠️ ${name} parou (a página fechou). Recarregando sozinha.`);
-    if (status === 'unresponsive') notify(config, `hang${i}`, `⚠️ ${name} travou e não responde.`);
-    if (status === 'login' && prev === 'ok') notify(config, `login${i}`, `🔒 ${name} saiu da conta (caiu no login).`);
-    if (status === 'error') notify(config, `err${i}`, `⚠️ ${name} não conseguiu carregar o jogo.`);
+    const o = (title, tags, priority = 4) => ({ title: `${name} · ${title}`, tags, priority });
+    if (status === 'crashed') notify(config, `crash${i}`, `⚠️ ${name} parou (a página fechou). Recarregando sozinha.`, o('parou', ['warning']));
+    if (status === 'unresponsive') notify(config, `hang${i}`, `⚠️ ${name} travou e não responde.`, o('travou', ['warning']));
+    if (status === 'login' && prev === 'ok') notify(config, `login${i}`, `🔒 ${name} saiu da conta (caiu no login). Entre de novo para voltar a farmar.`, o('caiu no login', ['lock'], 5));
+    if (status === 'error') notify(config, `err${i}`, `⚠️ ${name} não conseguiu carregar o jogo.`, o('não carregou', ['warning']));
   }
   sendState();
 }
@@ -482,6 +488,45 @@ function tickMonitor() {
   const s = { metrics: lastMetrics };
   const targets = [toolbar?.webContents, reportWin?.webContents, settingsWin?.webContents, ...headers.map((h) => h?.webContents)];
   for (const w of targets) if (w && !w.isDestroyed()) w.send('metrics', s.metrics);
+}
+
+// Itens da hunt e se a conta está caçando (lido do estado que a /hunt recebe; nada é enviado ao jogo).
+async function tickSupplies() {
+  const limits = { lowBalls: Number(config.notify.lowBalls) || 0, lowItems: Number(config.notify.lowItems) || 0 };
+  let changed = false;
+  for (const i of enabledIdx()) {
+    const wc = views[i]?.webContents;
+    if (!wc || wc.isDestroyed() || runtime[i].status !== 'ok') continue;
+    let snap;
+    try { snap = await wc.executeJavaScript(supplies.SNAPSHOT_JS, true); } catch { continue; }
+    const w = runtime[i].watch;
+    const before = JSON.stringify(w.summary());
+    const alerts = w.update(snap, limits);
+    if (JSON.stringify(w.summary()) !== before) changed = true;
+    if (!config.notify.supplies) continue;
+    const name = config.accounts[i].name;
+    for (const a of alerts) {
+      notify(config, `sup${i}-${a.key}`, `${name}: ${a.text}`, { title: `${name} · ${a.title}`, priority: a.priority, tags: a.tags, cooldownMs: 60 * 1000 });
+    }
+  }
+  if (changed) sendState();
+}
+
+// Internet: avisa quando volta (enquanto está fora, nenhum aviso sai) e recarrega quem não carregou.
+let offlineSince = 0;
+function tickInternet() {
+  const online = net.isOnline();
+  if (!online) { offlineSince ||= Date.now(); return; }
+  if (!offlineSince) return;
+  const min = Math.round((Date.now() - offlineSince) / 60000);
+  const at = new Date(offlineSince).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  offlineSince = 0;
+  const stuck = enabledIdx().filter((i) => ['error', 'crashed', 'unresponsive', 'loading'].includes(runtime[i].status));
+  stuck.forEach(reloadAccount);
+  if (config.notify.internet && min >= 1) {
+    const extra = stuck.length ? ` Recarreguei: ${stuck.map((i) => config.accounts[i].name).join(', ')}.` : '';
+    notify(config, 'internet', `🌐 A internet caiu às ${at} e voltou depois de ${min} min.${extra}`, { title: 'internet voltou', tags: ['globe_with_meridians'], priority: 3 });
+  }
 }
 
 function tickAutoReload() {
@@ -634,6 +679,8 @@ async function createWindow() {
   setInterval(tickMonitor, 2000);
   setInterval(() => enabledIdx().forEach(checkAccount), 20000);
   setInterval(tickAutoReload, 60000);
+  setInterval(tickSupplies, 30000);
+  setInterval(tickInternet, 10000);
   if (process.env.POKEIDLE_GRID_SELFTEST) selfTest(process.env.POKEIDLE_GRID_SELFTEST);
 }
 
@@ -776,6 +823,21 @@ ipcMain.handle('settings:set', async (_e, patch) => {
     const n = patch.notify;
     if (n.desktop !== undefined) config.notify.desktop = !!n.desktop;
     if (n.accountDown !== undefined) config.notify.accountDown = !!n.accountDown;
+    if (n.supplies !== undefined) config.notify.supplies = !!n.supplies;
+    if (n.internet !== undefined) config.notify.internet = !!n.internet;
+    if (n.lowBalls !== undefined) config.notify.lowBalls = Math.max(0, Math.min(100000, Math.round(Number(n.lowBalls) || 0)));
+    if (n.lowItems !== undefined) config.notify.lowItems = Math.max(0, Math.min(100000, Math.round(Number(n.lowItems) || 0)));
+    if (n.ntfy) {
+      const t = { ...config.notify.ntfy, ...n.ntfy };
+      t.server = String(t.server || 'https://ntfy.sh').trim().replace(/\/+$/, '');
+      t.topic = String(t.topic || '').trim();
+      t.token = String(t.token || '').trim();
+      t.enabled = !!t.enabled;
+      if (!validServer(t.server)) return { ok: false, error: 'Servidor do ntfy inválido. Use https:// (ex.: https://ntfy.sh).' };
+      if (t.topic && !validTopic(t.topic)) return { ok: false, error: 'Tópico do ntfy inválido: use só letras, números, - ou _.' };
+      if (t.enabled && !t.topic) return { ok: false, error: 'Escreva o tópico do ntfy antes de ligar.' };
+      config.notify.ntfy = t;
+    }
     if (n.discordWebhook !== undefined) {
       const w = String(n.discordWebhook).trim();
       if (w && !validWebhook(w)) return { ok: false, error: 'Webhook do Discord inválido. Copie em Discord → Configurações do canal → Integrações → Webhooks.' };
@@ -855,9 +917,15 @@ ipcMain.handle('ext:remove', async (_e, id) => {
   return { ok: true };
 });
 
-ipcMain.handle('notify:test', async () => {
-  if (!config.notify.discordWebhook) return { ok: false, error: 'Salve um webhook do Discord primeiro.' };
+ipcMain.handle('notify:test', async (_e, channel) => {
   try {
+    if (channel === 'ntfy') {
+      if (!config.notify.ntfy.topic) return { ok: false, error: 'Salve o tópico do ntfy primeiro.' };
+      const name = config.accounts[enabledIdx()[0] ?? 0].name;
+      await sendNtfy(config.notify.ntfy, { title: 'Pokeidle Grid · teste', text: `✅ Teste: os avisos vão chegar aqui, sempre com o nome da conta (ex.: "${name}: as pokébolas acabaram").`, priority: 3, tags: ['white_check_mark'] });
+      return { ok: true };
+    }
+    if (!config.notify.discordWebhook) return { ok: false, error: 'Salve um webhook do Discord primeiro.' };
     await sendDiscord(config.notify.discordWebhook, '✅ Teste do **Pokeidle Grid**: os avisos vão chegar aqui.');
     return { ok: true };
   } catch (err) {

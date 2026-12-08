@@ -68,6 +68,7 @@
   .pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 999px; font-size: 12px; background: var(--bg-3); color: var(--fg-2); }
   .pill.ok { background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); }
   .pill.bad { background: color-mix(in srgb, var(--bad) 16%, transparent); color: #ff8a8a; }
+  h3.sub { font-size: 13px; color: var(--fg-2); font-weight: 600; margin: 18px 0 8px; text-transform: uppercase; letter-spacing: .04em; }
   .links { display: flex; gap: 8px; flex-wrap: wrap; }
   @media (max-width: 860px) { body { grid-template-columns: 64px 1fr; } nav .label, nav .brand div { display: none; } nav a { justify-content: center; } .layouts { grid-template-columns: repeat(2, 1fr); } }
 </style>
@@ -177,10 +178,23 @@
 
   <section id="avisos">
     <h2><i data-icon="bell"></i>Avisos</h2>
-    <p class="lead">Saiba na hora quando uma conta para.</p>
+    <p class="lead">Saiba na hora quando uma conta precisa de você. Todo aviso diz qual conta foi.</p>
     <div class="card">
+      <div class="item"><div class="txt"><b>Itens da hunt acabando</b><span>Pokébolas, poções e revives que a automação do jogo está usando: avisa quando estão acabando e quando acabam. Também avisa se o time ficar parado no Centro Pokémon ou a conta ficar 10 min sem hunt. Precisa da /hunt na conta (o app só lê o que ela já recebe).</span></div><label class="toggle"><input type="checkbox" id="supplies"><span></span></label></div>
+      <div class="item"><div class="txt"><b>"Acabando" quando sobrar</b><span>Somando os tipos marcados na automação do jogo. 0 = só avisa quando acabar.</span></div>
+        <div class="row"><input type="text" id="lowBalls" inputmode="numeric" style="width:70px"><span class="faint">pokébolas</span><input type="text" id="lowItems" inputmode="numeric" style="width:60px"><span class="faint">poções/revives</span><button class="btn" id="saveLow">Salvar</button></div>
+      </div>
       <div class="item"><div class="txt"><b>Avisar quando uma conta parar</b><span>Página que fechou, travou, não carregou ou caiu na tela de login.</span></div><label class="toggle"><input type="checkbox" id="accountDown"><span></span></label></div>
+      <div class="item"><div class="txt"><b>Avisar quando a internet voltar</b><span>Diz quanto tempo ficou fora e recarrega as contas que não carregaram.</span></div><label class="toggle"><input type="checkbox" id="internet"><span></span></label></div>
+    </div>
+    <h3 class="sub">Onde avisar</h3>
+    <div class="card">
       <div class="item"><div class="txt"><b>Notificação no computador</b></div><label class="toggle"><input type="checkbox" id="desktop"><span></span></label></div>
+      <div class="item"><div class="txt"><b>Celular pelo ntfy</b><span>Instale o app ntfy no celular (Android ou iPhone), toque em + e assine o mesmo tópico. Num servidor público como o ntfy.sh, qualquer um que souber o nome do tópico lê os avisos: use um nome difícil de adivinhar.</span></div><label class="toggle"><input type="checkbox" id="ntfyOn"><span></span></label></div>
+      <div class="item stack">
+        <div class="row"><input type="url" id="ntfyServer" placeholder="https://ntfy.sh" style="flex:1"><input type="text" id="ntfyTopic" placeholder="tópico" style="flex:1"></div>
+        <div class="row"><input type="password" id="ntfyToken" placeholder="Token de acesso (só se o tópico for protegido)" autocomplete="off"><button class="btn primary" id="saveNtfy">Salvar</button><button class="btn" id="testNtfy">Testar</button></div>
+      </div>
       <div class="item stack">
         <div class="txt"><b>Discord</b><span>Num servidor seu: Editar canal → Integrações → Webhooks → Novo webhook → Copiar URL. Chega no celular pelo app do Discord.</span></div>
         <div class="row"><input type="url" id="webhook" placeholder="https://discord.com/api/webhooks/…"><button class="btn primary" id="saveWebhook">Salvar</button><button class="btn" id="testWebhook">Testar</button></div>
@@ -395,6 +409,11 @@
     $('autoReloadMin').value = String(c.system.autoReloadMin);
     $('accountDown').checked = c.notify.accountDown;
     $('desktop').checked = c.notify.desktop;
+    $('supplies').checked = c.notify.supplies;
+    $('internet').checked = c.notify.internet;
+    for (const k of ['lowBalls', 'lowItems']) if (document.activeElement !== $(k)) $(k).value = c.notify[k];
+    $('ntfyOn').checked = c.notify.ntfy.enabled;
+    for (const [id, k] of [['ntfyServer', 'server'], ['ntfyTopic', 'topic'], ['ntfyToken', 'token']]) if (document.activeElement !== $(id)) $(id).value = c.notify.ntfy[k] || '';
     if (document.activeElement !== $('webhook')) $('webhook').value = c.notify.discordWebhook || '';
     $('ver').textContent = 'v' + data.defaults.version;
     $('aboutVer').textContent = 'Pokeidle Grid v' + data.defaults.version;
@@ -402,7 +421,17 @@
   $('lite').onchange = (e) => save({ lite: e.target.checked });
   for (const k of ['closeToTray', 'preventSleep', 'autostart']) $(k).onchange = (e) => save({ system: { [k]: e.target.checked } });
   $('autoReloadMin').onchange = (e) => save({ system: { autoReloadMin: Number(e.target.value) } });
-  for (const k of ['accountDown', 'desktop']) $(k).onchange = (e) => save({ notify: { [k]: e.target.checked } });
+  for (const k of ['accountDown', 'desktop', 'supplies', 'internet']) $(k).onchange = (e) => save({ notify: { [k]: e.target.checked } });
+  $('saveLow').onclick = () => save({ notify: { lowBalls: $('lowBalls').value, lowItems: $('lowItems').value } }, 'Limites salvos').then(refresh);
+  const ntfyPatch = (enabled) => ({ notify: { ntfy: { enabled, server: $('ntfyServer').value || 'https://ntfy.sh', topic: $('ntfyTopic').value, token: $('ntfyToken').value } } });
+  $('saveNtfy').onclick = () => save(ntfyPatch($('ntfyOn').checked), 'ntfy salvo');
+  $('ntfyOn').onchange = async (e) => { const r = await save(ntfyPatch(e.target.checked), e.target.checked ? 'ntfy ligado' : 'ntfy desligado'); if (!r.ok) e.target.checked = !e.target.checked; };
+  $('testNtfy').onclick = async () => {
+    const r0 = await grid.setSettings(ntfyPatch($('ntfyOn').checked));
+    if (!r0.ok) return toast(false, r0.error);
+    const r = await grid.testNtfy();
+    toast(r.ok, r.ok ? 'Teste enviado: olhe o celular' : r.error);
+  };
   $('saveWebhook').onclick = () => save({ notify: { discordWebhook: $('webhook').value } }, 'Webhook salvo');
   $('testWebhook').onclick = async () => {
     const r = await grid.testDiscord();

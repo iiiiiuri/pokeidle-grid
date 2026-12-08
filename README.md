@@ -56,7 +56,13 @@ As contas continuam rodando quando estão escondidas ou fora de foco.
 - **Extensões:** cole o link da Chrome Web Store para adicionar. O app procura primeiro no seu navegador e, se não achar, baixa da loja. Extensão que depende de recursos que o Electron não tem pode não funcionar.
 - **Modo leve:** conta fora da tela desenha 1 quadro por segundo, sem animações e sem som, e continua farmando.
 - **Sistema:** fechar a janela só esconde o app (fica na bandeja), impedir que o PC durma, abrir junto com o sistema e recarregar as contas de tempos em tempos (menos a que você está usando). Conta que para de vez volta sozinha em 5 s.
-- **Avisos:** notificação no computador e no Discord (por webhook, chega no celular pelo app do Discord) quando uma conta para, trava, não carrega ou cai no login.
+- **Avisos** (todos dizem qual conta foi), no computador, no Discord (webhook) e no celular pelo [ntfy](https://ntfy.sh):
+  - **itens da hunt:** pokébolas, poções e revives que a automação do jogo usa, quando estão acabando e quando acabam (o limite de "acabando" é seu). Lido do estado que a extensão /hunt já recebe: o app não manda nada ao jogo;
+  - time parado no Centro Pokémon (com a volta automática desligada) e conta 10 min sem hunt;
+  - conta que para, trava, não carrega ou cai no login;
+  - internet que caiu e voltou (e as contas que não carregaram são recarregadas).
+
+  Para o ntfy: instale o app ntfy no celular, assine um tópico e coloque o mesmo nome em ⚙ → Avisos. No ntfy.sh qualquer um que souber o nome do tópico lê os avisos, então escolha um nome difícil de adivinhar (ou use um servidor seu com token).
 
 ### Celular (pela sua rede Tailscale)
 Em ⚙ → Celular, ligue **Ver e controlar as contas pelo celular**. No celular, instale o [Tailscale](https://tailscale.com/download), entre com a mesma conta do PC e leia o QR code. A página mostra o print de cada conta (atualiza a cada 20 s), status, CPU/RAM, e tem botões de recarregar, ligar/desligar e trocar o modo de economia. Dá para adicionar à tela inicial e abrir como app.
@@ -101,7 +107,7 @@ Este projeto existe para ser fácil de conferir. Sem letra miúda:
 **O que o app não faz**
 - Não joga por você: nada de cliques automáticos, bots ou macros.
 - Não lê, guarda nem envia sua senha. O login é a própria página do pokeidle.io.
-- Não tem servidor próprio, telemetria, rastreamento nem anúncios. As únicas conexões próprias do app são: consulta de versão no GitHub, download de extensões da Chrome Web Store e, se você configurar, o webhook do Discord e a página do celular (só na sua rede Tailscale).
+- Não tem servidor próprio, telemetria, rastreamento nem anúncios. As únicas conexões próprias do app são: consulta de versão no GitHub, download de extensões da Chrome Web Store e, se você configurar, o webhook do Discord, o servidor do ntfy que você escolher e a página do celular (só na sua rede Tailscale). Os avisos de itens só leem o estado que a /hunt já recebe na página: nada é enviado ao jogo.
 - Não pede nenhum pagamento. O botão **☕ Ajude o desenvolvedor** só abre o Buy Me a Coffee no seu navegador, e é opcional.
 
 **Como conferir você mesmo**

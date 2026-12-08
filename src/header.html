@@ -69,9 +69,17 @@
     document.body.style.setProperty('--c', a.color);
     $('name').textContent = a.name;
     $('dot').className = 'dot ' + a.status;
-    const [txt, cls] = STATUS[a.status] || ['', ''];
+    let [txt, cls] = STATUS[a.status] || ['', ''];
+    // Itens da hunt (lidos pela /hunt): o pior primeiro.
+    const lv = a.status === 'ok' ? a.supplies?.levels || {} : {};
+    const NOMES = { bolas: 'pokébolas', pocoes: 'poções', revives: 'revives' };
+    const out = Object.keys(NOMES).filter((k) => lv[k] === 'out');
+    const low = Object.keys(NOMES).filter((k) => lv[k] === 'low');
+    if (out.length) [txt, cls] = ['Sem ' + out.map((k) => NOMES[k]).join(', '), 'bad'];
+    else if (low.length) [txt, cls] = [low.map((k) => NOMES[k]).join(', ') + ' acabando', 'warn'];
     $('st').textContent = txt;
     $('st').className = 'st ' + cls;
+    $('st').title = out.length || low.length ? 'Reponha na Loja do jogo. O aviso vai para o computador/celular conforme as configurações.' : '';
     $('zval').textContent = Math.round((a.zoom || 1) * 100) + '%';
     $('key').textContent = s.ui.showShortcuts ? `Ctrl+${s.order.indexOf(i) + 1}` : '';
     const focused = s.layout === 'focus' && s.focus === i;
