@@ -69,6 +69,8 @@
   .pill.ok { background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); }
   .pill.bad { background: color-mix(in srgb, var(--bad) 16%, transparent); color: #ff8a8a; }
   h3.sub { font-size: 13px; color: var(--fg-2); font-weight: 600; margin: 18px 0 8px; text-transform: uppercase; letter-spacing: .04em; }
+  .item .txt b.inl { display: inline; }
+  .bonus-row { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
   .links { display: flex; gap: 8px; flex-wrap: wrap; }
   @media (max-width: 860px) { body { grid-template-columns: 64px 1fr; } nav .label, nav .brand div { display: none; } nav a { justify-content: center; } .layouts { grid-template-columns: repeat(2, 1fr); } }
 </style>
@@ -82,6 +84,7 @@
   <a data-s="desempenho"><i data-icon="leaf"></i><span class="label">Desempenho</span></a>
   <a data-s="sistema"><i data-icon="monitor"></i><span class="label">Sistema</span></a>
   <a data-s="celular"><i data-icon="phone"></i><span class="label">Celular</span></a>
+  <a data-s="lives"><i data-icon="live"></i><span class="label">Twitch e Kick</span></a>
   <a data-s="avisos"><i data-icon="bell"></i><span class="label">Avisos</span></a>
   <a data-s="atalhos"><i data-icon="keyboard"></i><span class="label">Atalhos</span></a>
   <a data-s="sobre"><i data-icon="info"></i><span class="label">Sobre</span></a>
@@ -173,6 +176,30 @@
         <div class="item"><div class="txt"><b>Porta</b><span>Mude só se a 7420 já estiver em uso.</span></div><div class="row"><input type="text" id="rport" style="width:90px"><button class="btn" id="savePort">Salvar</button></div></div>
         <div class="item"><div class="txt"><span>No celular: instale o app do Tailscale, entre com a mesma conta deste PC e leia o QR code. Dica: adicione à tela inicial para abrir como app. Gerar outra senha desconecta todos os celulares.</span></div></div>
       </div>
+    </div>
+  </section>
+
+  <section id="lives">
+    <h2><i data-icon="live"></i>Twitch e Kick</h2>
+    <p class="lead">O jogo dá horas de +XP, Capture Boost e Shiny Boost para quem resgata pontos do canal nas lives oficiais. O app mostra o que cada conta tem e avisa na hora certa. Quem assiste é você.</p>
+    <div class="card">
+      <div id="streamAccs"></div>
+    </div>
+    <div class="card">
+      <div class="item stack"><div class="txt"><b>Lives oficiais no ar</b></div><div id="liveList" class="links"></div></div>
+    </div>
+    <div class="card">
+      <div class="item"><div class="txt"><b>Avisar quando uma live oficial entrar no ar</b><span>Um aviso por live; no celular (ntfy), tocar no aviso abre a live.</span></div><label class="toggle"><input type="checkbox" id="livesOn"><span></span></label></div>
+      <div class="item"><div class="txt"><b>Avisar quando um bônus estiver acabando</b><span>Por conta, e de novo quando acabar. Se tiver live no ar, o aviso diz que dá para renovar.</span></div>
+        <div class="row"><input type="text" id="bonusWarnMin" inputmode="numeric" style="width:60px"><span class="faint">min antes</span><button class="btn" id="saveWarn">Salvar</button><label class="toggle"><input type="checkbox" id="bonusOn"><span></span></label></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="item"><div class="txt"><b>Como ganhar o bônus</b><span>
+        1. No jogo, em Twitch (ou Kick), clique em Vincular e entre com a sua conta. <b class="inl">É uma conta da Twitch/Kick por treinador e o vínculo é para sempre.</b><br>
+        2. Assista às lives oficiais no navegador ou no app da Twitch/Kick, logado e com o vídeo rodando: a cada 5 min entram pontos do canal, e o baú dá mais.<br>
+        3. Na live, abra os pontos do canal e resgate o bônus: em segundos ele aparece no jogo. Resgates do mesmo bônus somam as horas.</span></div></div>
+      <div class="item"><div class="txt"><span>O app não assiste live, não junta pontos e não resgata nada sozinho. Assistir escondido ou com várias contas infla a audiência, é contra as regras da Twitch e da Kick e pode fazer você perder o vínculo, que não tem volta.</span></div></div>
     </div>
   </section>
 
@@ -439,6 +466,48 @@
   };
   document.querySelectorAll('[data-link]').forEach((b) => { b.onclick = () => grid.openLink(b.dataset.link); });
 
+  // ---------- Twitch e Kick ----------
+  const PLAT = { twitch: 'Twitch', kick: 'Kick' };
+  const tempo = (ms) => { const m = Math.max(0, Math.round(ms / 60000)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, '0') : ''}`; };
+  function renderStreams() {
+    const st = data.state;
+    const box = $('streamAccs');
+    box.innerHTML = '';
+    for (const i of data.config.order) {
+      const a = st.accounts[i];
+      if (!a.enabled) continue;
+      const pills = [];
+      if (a.status !== 'ok' || !a.streams) {
+        pills.push(el('span', { class: 'pill', textContent: a.status === 'ok' ? 'precisa da /hunt nesta conta' : 'conta fora do jogo' }));
+      } else {
+        for (const [pl, p] of Object.entries(a.streams)) {
+          if (!p) continue;
+          if (!p.vinculado) { pills.push(el('span', { class: 'pill bad', textContent: `${PLAT[pl]}: sem vínculo` })); continue; }
+          if (!p.ativos.length) pills.push(el('span', { class: 'pill', textContent: `${PLAT[pl]}: vinculada, sem bônus` }));
+          for (const x of p.ativos) pills.push(el('span', { class: 'pill ok', textContent: `${PLAT[pl]} · ${x.nome} +${p.pct}% · ${tempo(x.ate - Date.now())}` }));
+        }
+      }
+      box.append(el('div', { class: 'item', style: `--c:${a.color}` },
+        el('div', { class: 'txt' }, el('b', { textContent: a.name })), el('div', { class: 'bonus-row' }, ...pills)));
+    }
+    const lv = st.lives || [];
+    $('liveList').innerHTML = '';
+    if (!lv.length) $('liveList').append(el('span', { class: 'faint', textContent: 'Nenhuma agora (o jogo informa as lives quando uma conta está dentro do jogo).' }));
+    for (const l of lv) {
+      const b = el('button', { class: 'btn', html: icons.svg('live', 15) });
+      b.append(`${l.nome} · ${PLAT[l.plat]}`);
+      b.title = 'Abrir no navegador';
+      b.onclick = () => grid.openStream(l.plat, l.id);
+      $('liveList').append(b);
+    }
+    $('livesOn').checked = data.config.notify.lives;
+    $('bonusOn').checked = data.config.notify.bonus;
+    if (document.activeElement !== $('bonusWarnMin')) $('bonusWarnMin').value = data.config.notify.bonusWarnMin;
+  }
+  $('livesOn').onchange = (e) => save({ notify: { lives: e.target.checked } });
+  $('bonusOn').onchange = (e) => save({ notify: { bonus: e.target.checked } });
+  $('saveWarn').onclick = () => save({ notify: { bonusWarnMin: $('bonusWarnMin').value } }, 'Aviso ajustado').then(refresh);
+
   // ---------- Celular ----------
   async function renderRemote(info) {
     info = info || await grid.remoteInfo();
@@ -473,11 +542,13 @@
     renderLayout();
     renderLibrary();
     renderSystem();
+    renderStreams();
   }
   grid.onState((s) => {
     if (!data) return;
     data.state = s;
     document.documentElement.style.setProperty('--accent', s.ui.accent);
+    renderStreams();
     document.querySelectorAll('.acc-head').forEach((h) => {
       const i = Number(h.parentElement.id.split('-')[1]);
       const st = s.accounts[i]?.status || 'off';

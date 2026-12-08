@@ -11,6 +11,8 @@ contextBridge.exposeInMainWorld('grid', {
   zoom: (idx, dir) => ipcRenderer.send('zoom', idx, dir),
   move: (idx, dir) => ipcRenderer.send('move', idx, dir),
   accountMenu: (idx) => ipcRenderer.send('account-menu', idx),
+  openStream: (plat, id) => ipcRenderer.send('open-stream', plat, id),
+  livesMenu: () => ipcRenderer.send('lives-menu'),
   support: () => ipcRenderer.send('support'),
   update: () => ipcRenderer.send('update'),
   fpsMode: (m) => ipcRenderer.send('fps-mode', m),

@@ -10,6 +10,8 @@ const monitor = require('./monitor');
 const system = require('./system');
 const { notify, sendDiscord, sendNtfy, validWebhook, validTopic, validServer } = require('./notify');
 const supplies = require('./supplies');
+const streams = require('./streams');
+const lives = new streams.LiveWatcher();
 const { createRemote, newPassword } = require('./remote');
 const QRCode = require('qrcode');
 
@@ -60,6 +62,7 @@ function defaults() {
     notify: {
       desktop: true, discordWebhook: '', accountDown: true,
       supplies: true, lowBalls: 100, lowItems: 10, internet: true,
+      bonus: true, bonusWarnMin: 10, lives: true,
       ntfy: { enabled: false, server: 'https://ntfy.sh', topic: '', token: '' },
     },
     report: { open: false, bounds: null },
@@ -106,7 +109,7 @@ let quitting = false;
 const views = [];
 const headers = []; // cabeçalho em cima de cada conta (nome, status, botões)
 const loadedExt = Array.from({ length: N }, () => new Map()); // id da biblioteca -> id no Electron
-const runtime = Array.from({ length: N }, () => ({ status: 'off', lastReload: Date.now(), since: Date.now(), watch: new supplies.Watcher() }));
+const runtime = Array.from({ length: N }, () => ({ status: 'off', lastReload: Date.now(), since: Date.now(), watch: new supplies.Watcher(), bonus: new streams.BonusWatcher(), streams: null }));
 let updater = null;
 let activeIdx = 0; // conta com o foco do teclado (ou a conta focada no modo foco)
 let lastMetrics = null;
@@ -280,7 +283,10 @@ function setLayout(mode, idx) {
 
 function publicState() {
   return {
-    accounts: config.accounts.map((a, i) => ({ ...a, status: runtime[i].status, supplies: runtime[i].watch.summary() })),
+    accounts: config.accounts.map((a, i) => ({ ...a, status: runtime[i].status, supplies: runtime[i].watch.summary(),
+      streams: runtime[i].streams && { twitch: streams.summarize(runtime[i].streams.twitch), kick: streams.summarize(runtime[i].streams.kick) },
+    })),
+    lives: lives.list(),
     layout: config.layout,
     lastLayout: config.lastLayout,
     focus: config.focus,
@@ -500,14 +506,23 @@ async function tickSupplies() {
     let snap;
     try { snap = await wc.executeJavaScript(supplies.SNAPSHOT_JS, true); } catch { continue; }
     const w = runtime[i].watch;
-    const before = JSON.stringify(w.summary());
-    const alerts = w.update(snap, limits);
-    if (JSON.stringify(w.summary()) !== before) changed = true;
-    if (!config.notify.supplies) continue;
+    const before = JSON.stringify([w.summary(), runtime[i].streams]);
+    const alerts = config.notify.supplies ? w.update(snap, limits) : (w.update(snap, limits), []);
+    runtime[i].streams = snap?.streams || null;
+    if (JSON.stringify([w.summary(), runtime[i].streams]) !== before) changed = true;
+    const bonusAlerts = runtime[i].bonus.update(runtime[i].streams, Number(config.notify.bonusWarnMin) || 0);
+    if (config.notify.bonus) alerts.push(...bonusAlerts);
     const name = config.accounts[i].name;
     for (const a of alerts) {
       notify(config, `sup${i}-${a.key}`, `${name}: ${a.text}`, { title: `${name} · ${a.title}`, priority: a.priority, tags: a.tags, cooldownMs: 60 * 1000 });
     }
+  }
+  // Lives oficiais: são as mesmas para todas as contas, então o aviso é um só.
+  const before = JSON.stringify(lives.list());
+  const started = lives.update(enabledIdx().map((i) => runtime[i].streams));
+  if (JSON.stringify(lives.list()) !== before) changed = true;
+  if (config.notify.lives) {
+    for (const a of started) notify(config, a.key, a.text, { title: a.title, priority: a.priority, tags: a.tags, click: a.click, cooldownMs: 60 * 60 * 1000 });
   }
   if (changed) sendState();
 }
@@ -778,6 +793,16 @@ const LINKS = {
   support: SUPPORT_URL,
 };
 ipcMain.on('open-link', (_e, key) => { if (LINKS[key]) shell.openExternal(LINKS[key]); });
+// Abre a live no seu navegador (onde você está logado na Twitch/Kick). Só twitch.tv e kick.com.
+ipcMain.on('open-stream', (_e, plat, id) => { const u = streams.streamUrl(plat, id); if (u) shell.openExternal(u); });
+ipcMain.on('lives-menu', () => {
+  const list = lives.list();
+  const items = list.length
+    ? list.map((l) => ({ label: `${l.nome} · ${streams.PLATS[l.plat].nome}`, click: () => shell.openExternal(l.url) }))
+    : [{ label: 'Nenhuma live oficial no ar agora', enabled: false }];
+  items.push({ type: 'separator' }, { label: 'Como funciona o bônus…', click: () => openSettings('lives') });
+  Menu.buildFromTemplate(items).popup();
+});
 ipcMain.on('update', () => updater?.action());
 ipcMain.on('support', () => shell.openExternal(SUPPORT_URL));
 ipcMain.on('open-settings', (_e, section) => openSettings(section));
@@ -825,6 +850,9 @@ ipcMain.handle('settings:set', async (_e, patch) => {
     if (n.accountDown !== undefined) config.notify.accountDown = !!n.accountDown;
     if (n.supplies !== undefined) config.notify.supplies = !!n.supplies;
     if (n.internet !== undefined) config.notify.internet = !!n.internet;
+    if (n.bonus !== undefined) config.notify.bonus = !!n.bonus;
+    if (n.lives !== undefined) config.notify.lives = !!n.lives;
+    if (n.bonusWarnMin !== undefined) config.notify.bonusWarnMin = Math.max(0, Math.min(240, Math.round(Number(n.bonusWarnMin) || 0)));
     if (n.lowBalls !== undefined) config.notify.lowBalls = Math.max(0, Math.min(100000, Math.round(Number(n.lowBalls) || 0)));
     if (n.lowItems !== undefined) config.notify.lowItems = Math.max(0, Math.min(100000, Math.round(Number(n.lowItems) || 0)));
     if (n.ntfy) {

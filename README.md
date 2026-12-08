@@ -64,6 +64,15 @@ As contas continuam rodando quando estão escondidas ou fora de foco.
 
   Para o ntfy: instale o app ntfy no celular, assine um tópico e coloque o mesmo nome em ⚙ → Avisos. No ntfy.sh qualquer um que souber o nome do tópico lê os avisos, então escolha um nome difícil de adivinhar (ou use um servidor seu com token).
 
+### Bônus da Twitch e da Kick (📡)
+O jogo dá horas de +XP, Capture Boost e Shiny Boost para quem resgata pontos do canal nas lives oficiais. O app:
+- mostra no cabeçalho de cada conta os bônus ativos e quanto falta (ou "live no ar", que abre a live no navegador);
+- mostra na barra quando tem live oficial no ar, com atalho para abrir;
+- em ⚙ → Twitch e Kick, lista o vínculo e os bônus de cada conta;
+- avisa (computador, Discord, ntfy) quando uma live oficial entra no ar (no celular, tocar no aviso abre a live) e quando um bônus está acabando ou acabou.
+
+Quem assiste é você, no navegador ou no app da Twitch/Kick, logado na conta vinculada. O app **não** assiste live, não junta pontos e não resgata nada: assistir escondido ou com várias contas infla a audiência, é contra as regras da Twitch e da Kick, e o vínculo do jogo (uma conta por treinador) é para sempre.
+
 ### Celular (pela sua rede Tailscale)
 Em ⚙ → Celular, ligue **Ver e controlar as contas pelo celular**. No celular, instale o [Tailscale](https://tailscale.com/download), entre com a mesma conta do PC e leia o QR code. A página mostra o print de cada conta (atualiza a cada 20 s), status, CPU/RAM, e tem botões de recarregar, ligar/desligar e trocar o modo de economia. Dá para adicionar à tela inicial e abrir como app.
 
